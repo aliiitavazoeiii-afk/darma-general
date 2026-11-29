@@ -123,3 +123,55 @@ class ControlRoomReadOnlyV156Tests(TransactionTestCase):
         self.assertContains(response, "دارما · مشکی · M")
         self.balance.refresh_from_db()
         self.assertEqual(self.balance.qty, -3)
+
+    def test_control_room_table_markup_and_local_font(self):
+        # All six table bodies have a real cell for every column heading.
+        # In particular, never attach the inline-block number class to a td.
+        from html.parser import HTMLParser
+        from pathlib import Path
+        from django.template.loader import get_template
+
+        source = Path(get_template("core/control_room_v156.html").origin.name).read_text(encoding="utf-8")
+
+        class Tables(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.tables = []
+                self.row = None
+                self.in_table = False
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "table":
+                    self.in_table = True
+                    self.tables.append([])
+                elif self.in_table and tag == "tr":
+                    self.row = []
+                elif self.row is not None and tag in ("td", "th"):
+                    self.row.append((tag, attrs))
+
+            def handle_endtag(self, tag):
+                if tag == "tr" and self.row is not None:
+                    self.tables[-1].append(self.row)
+                    self.row = None
+                elif tag == "table":
+                    self.in_table = False
+
+        parser = Tables()
+        parser.feed(source)
+        self.assertEqual(len(parser.tables), 6)
+        self.assertEqual([len(rows[0]) for rows in parser.tables], [4, 3, 6, 10, 5, 4])
+        for rows in parser.tables:
+            self.assertEqual(len(rows), 2)
+            self.assertTrue(all(tag == "th" and attrs.get("scope") == "col" for tag, attrs in rows[0]))
+            self.assertEqual(len(rows[0]), len(rows[1]))
+            for tag, attrs in rows[1]:
+                self.assertEqual(tag, "td")
+                self.assertNotIn("cr-num", attrs.get("class", "").split())
+            for (_, head), (_, cell) in zip(*rows):
+                self.assertEqual("cr-number-cell" in head.get("class", "").split(),
+                                 "cr-number-cell" in cell.get("class", "").split())
+        self.assertEqual(source.count("data:font/woff2;base64,d09GMg"), 2)
+        self.assertNotIn("cdn.jsdelivr.net", source)
+        self.assertIn("display:table-cell", source)
+        self.assertIn('class="cr-back"', source)
