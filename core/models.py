@@ -468,3 +468,28 @@ class InventoryHistoryEvent(models.Model):
 
     class Meta:
         ordering = ["-occurred_at", "-id"]
+
+
+class TailorDeliveryHistory(models.Model):
+    """Append-only snapshots, intentionally independent of material balances."""
+    source = models.CharField(max_length=24)
+    reference = models.CharField(max_length=120, db_index=True)
+    event = models.CharField(max_length=24)
+    tailor = models.CharField(max_length=80, default="خیاط / پدرام (محل مشترک)")
+    kind = models.CharField(max_length=20, db_index=True)
+    material_key = models.CharField(max_length=40, blank=True)
+    color = models.CharField(max_length=120)
+    fabric_code = models.CharField(max_length=160, blank=True)
+    previous_code = models.CharField(max_length=160, blank=True)
+    variant = models.CharField(max_length=20, blank=True)
+    unit = models.CharField(max_length=20, default="کیلو")
+    before_qty = models.DecimalField(max_digits=14, decimal_places=3, null=True)
+    after_qty = models.DecimalField(max_digits=14, decimal_places=3)
+    delta = models.DecimalField(max_digits=14, decimal_places=3, null=True)
+    note = models.TextField(blank=True)
+    previous_note = models.TextField(blank=True)
+    business_date = models.DateField(db_index=True)
+    recorded_at = models.DateTimeField(null=True, db_index=True)
+
+    class Meta:
+        ordering = ["-id"]

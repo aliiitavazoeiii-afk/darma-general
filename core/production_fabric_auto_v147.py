@@ -10,6 +10,7 @@ from decimal import Decimal
 from django.db import transaction
 from .material_flow import FABRIC, WAREHOUSE, TAILOR, q, transfer_fabric_to_tailor
 from .models import MaterialReportFabricTransfer, RawMaterialStock
+from . import tailor_delivery_audit_v158 as delivery_audit
 
 
 def _target_weight(value, key):
@@ -34,6 +35,17 @@ def _sheet_enabled(block):
 
 @transaction.atomic
 def sync_sheet_auto_fabric(block):
+    """Audit the existing allocation deltas inside the same transaction."""
+    if not _sheet_enabled(block):
+        return {}
+    before = delivery_audit.sheet_snapshot(block)
+    result = _sync_sheet_auto_fabric(block)
+    delivery_audit.sheet_changes(block, before, delivery_audit.sheet_snapshot(block))
+    return result
+
+
+@transaction.atomic
+def _sync_sheet_auto_fabric(block):
     """Reconcile target weights, never transfer twice on repeated saves."""
     if not _sheet_enabled(block):
         return {}
@@ -71,7 +83,7 @@ def sync_sheet_auto_fabric(block):
                 take = min(max(Decimal(0), source.quantity), remaining)
                 if take <= 0:
                     continue
-                tailor = transfer_fabric_to_tailor(source.pk, take)
+                tailor = transfer_fabric_to_tailor(source.pk, take, record_delivery=False)
                 row, _ = MaterialReportFabricTransfer.objects.select_for_update().get_or_create(
                     block=block, material_key=key, source=source,
                     defaults={"tailor_stock": tailor, "quantity": Decimal("0.000")},

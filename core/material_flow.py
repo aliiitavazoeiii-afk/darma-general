@@ -4,6 +4,7 @@ import re
 from django.db import transaction
 
 from .models import MaterialReportConsumption, RawMaterialStock
+from . import tailor_delivery_audit_v158 as delivery_audit
 
 
 FABRIC = RawMaterialStock.FABRIC
@@ -145,7 +146,7 @@ def _return_fabric_to_warehouse(source, amount):
 
 
 @transaction.atomic
-def transfer_fabric_to_tailor(source_id, quantity):
+def transfer_fabric_to_tailor(source_id, quantity, *, record_delivery=True):
     """Move fabric to the tailor without creating duplicate rows for the same source lot.
 
     Warehouse fabric stays lot-based for purchase/reversal traceability. At the tailor,
@@ -182,16 +183,21 @@ def transfer_fabric_to_tailor(source_id, quantity):
         .first()
     )
     if target:
-        target.quantity = q(target.quantity) + quantity
+        before_qty = q(target.quantity)
+        target.quantity = before_qty + quantity
         target.unit = source.unit
         target.save(update_fields=["quantity", "unit", "updated_at"])
-        return target
-
-    return RawMaterialStock.objects.create(
-        kind=FABRIC, location=TAILOR, material_key=source.material_key, variant="",
-        title=source.title, quantity=quantity, unit_price=source.unit_price, unit=source.unit,
-        note=source_note,
-    )
+    else:
+        before_qty = Decimal("0")
+        target = RawMaterialStock.objects.create(
+            kind=FABRIC, location=TAILOR, material_key=source.material_key, variant="",
+            title=source.title, quantity=quantity, unit_price=source.unit_price, unit=source.unit,
+            note=source_note,
+        )
+    if record_delivery:
+        delivery_audit.manual(target, before_qty, q(target.quantity), "delivery",
+                              note=" / ".join(x for x in (source_note, source.note) if x))
+    return target
 
 
 @transaction.atomic
@@ -201,6 +207,7 @@ def update_fabric_stock(row_id, *, quantity, unit_price=None, note=None):
     if new_qty < 0:
         raise ValueError("وزن نمی‌تواند منفی باشد.")
     old_qty = q(row.quantity)
+    old_note = row.note
     if row.location == TAILOR:
         delta = new_qty - old_qty
         if delta > 0:
@@ -213,6 +220,8 @@ def update_fabric_stock(row_id, *, quantity, unit_price=None, note=None):
     if note is not None:
         row.note = note
     row.save()
+    if row.location == TAILOR:
+        delivery_audit.manual(row, old_qty, new_qty, "edit", previous_note=old_note)
     return row
 
 
@@ -221,6 +230,8 @@ def delete_fabric_stock(row_id):
     row = RawMaterialStock.objects.select_for_update().get(id=row_id, kind=FABRIC, active=True)
     if row.location == TAILOR and q(row.quantity) > 0:
         _return_fabric_to_warehouse(row, row.quantity)
+    if row.location == TAILOR:
+        delivery_audit.manual(row, q(row.quantity), Decimal("0"), "delete", previous_note=row.note)
     row.delete()
 
 
@@ -280,25 +291,29 @@ def transfer_elastic_to_tailor(material_key, title, qty16=0, qty25=0):
             material_key=material_key, variant=variant,
         ).values_list("unit_price", flat=True).first() or 0
         target = _get_or_create_aggregate(ELASTIC, TAILOR, material_key, title, variant, "کیلو", source_price)
-        target.unit_price = _weighted_price(q(target.quantity), target.unit_price, quantity, source_price)
-        target.quantity = q(target.quantity) + quantity
+        before_qty = q(target.quantity)
+        target.unit_price = _weighted_price(before_qty, target.unit_price, quantity, source_price)
+        target.quantity = before_qty + quantity
         target.save()
+        delivery_audit.manual(target, before_qty, q(target.quantity), "delivery")
         moved.append(target)
     return moved
 
 
 @transaction.atomic
-def update_elastic_group(*, location, material_key, title, qty16, price16, qty25, price25):
+def update_elastic_group(*, location, material_key, title, qty16, price16, qty25, price25, _history_event="edit"):
     if location not in {WAREHOUSE, TAILOR}:
         raise ValueError("محل کش معتبر نیست.")
     requested = {
         "16": (q(qty16), max(0, int(price16 or 0))),
         "25": (q(qty25), max(0, int(price25 or 0))),
     }
+    old_quantities = {}
     for variant, (new_qty, _) in requested.items():
         if new_qty < 0:
             raise ValueError("مقدار کش نمی‌تواند منفی باشد.")
         old_qty = _elastic_total(location, material_key, variant)
+        old_quantities[variant] = old_qty
         if location == TAILOR:
             delta = new_qty - old_qty
             if delta > 0:
@@ -326,6 +341,10 @@ def update_elastic_group(*, location, material_key, title, qty16, price16, qty25
         target.save()
         for extra in rows[1:]:
             extra.delete()
+    if location == TAILOR:
+        for variant, (new_qty, _) in requested.items():
+            if old_quantities[variant] != new_qty:
+                delivery_audit.elastic_group(material_key, title, variant, old_quantities[variant], new_qty, _history_event)
 
 
 @transaction.atomic
@@ -336,7 +355,7 @@ def delete_elastic_group(*, location, material_key, title):
     p25 = rows25[0].unit_price if rows25 else 0
     update_elastic_group(
         location=location, material_key=material_key, title=title,
-        qty16=0, price16=p16, qty25=0, price25=p25,
+        qty16=0, price16=p16, qty25=0, price25=p25, _history_event="delete",
     )
 
 
