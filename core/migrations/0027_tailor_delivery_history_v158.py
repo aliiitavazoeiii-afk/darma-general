@@ -36,7 +36,7 @@ def copy_existing(apps, schema_editor):
 # The old /materials/ route and legacy production-batch path still exist.
 # Only audit actual handoff transitions; consumption does not count as a handoff.
 SQL = """
-CREATE FUNCTION darma_legacy_roll_handoff_v158() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION darma_legacy_roll_handoff_v158() RETURNS trigger LANGUAGE plpgsql AS $v158$
 DECLARE
     rec record; oldq numeric; newq numeric; evt text; prevcode text := ''; prevnote text := '';
     old_loc text; new_loc text; current_color text; t timestamptz := clock_timestamp();
@@ -62,11 +62,11 @@ BEGIN
         COALESCE(current_color,'نامشخص'),rec.code,prevcode,'','کیلو',oldq,newq,newq-oldq,
         rec.note,prevnote,(t AT TIME ZONE 'Asia/Tehran')::date,t);
     IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
-END; $;
+END; $v158$;
 CREATE TRIGGER darma_legacy_roll_handoff_v158 AFTER INSERT OR UPDATE OR DELETE ON core_fabricroll
 FOR EACH ROW EXECUTE FUNCTION darma_legacy_roll_handoff_v158();
 
-CREATE FUNCTION darma_legacy_elastic_handoff_v158() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION darma_legacy_elastic_handoff_v158() RETURNS trigger LANGUAGE plpgsql AS $v158$
 DECLARE
     rec record; oldq numeric := 0; newq numeric := 0; evt text;
     was_transfer boolean := false; is_transfer boolean := false;
@@ -90,7 +90,7 @@ BEGIN
     VALUES('legacy_elastic','legacy-elastic:'||rec.id,evt,'خیاط / پدرام (محل مشترک)','elastic','','نامشخص','','',
         COALESCE(variant_name,''),'کیلو',oldq,newq,newq-oldq,rec.note,prevnote,rec.date,t);
     IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
-END; $;
+END; $v158$;
 CREATE TRIGGER darma_legacy_elastic_handoff_v158 AFTER INSERT OR UPDATE OR DELETE ON core_elasticmovement
 FOR EACH ROW EXECUTE FUNCTION darma_legacy_elastic_handoff_v158();
 """
