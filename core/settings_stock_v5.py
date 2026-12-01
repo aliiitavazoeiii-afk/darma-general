@@ -32,22 +32,25 @@ def settings_stock(request):
     khorshid = StockLocation.objects.filter(key=StockLocation.KHORSHID).first()
 
     if request.method == "POST" and brand:
-        with transaction.atomic():
-            for color in colors:
-                for size in sizes:
-                    home_qty = _int(request.POST.get(f"home_{color.id}_{size.id}"))
-                    kh_qty = 0 if brand.name == "تکوین" else _int(request.POST.get(f"kh_{color.id}_{size.id}"))
-                    StockBalance.objects.update_or_create(brand=brand, size=size, color=color, location=home, defaults={"qty": home_qty})
-                    if brand.name == "دارما" and khorshid:
-                        StockBalance.objects.update_or_create(brand=brand, size=size, color=color, location=khorshid, defaults={"qty": kh_qty})
-                    StockThreshold.objects.update_or_create(
-                        brand=brand, size=size, color=color,
-                        defaults={
-                            "home_min": max(0, _int(request.POST.get(f"home_min_{color.id}_{size.id}"))),
-                            "total_min": max(0, _int(request.POST.get(f"total_min_{color.id}_{size.id}"))),
-                        },
-                    )
-        messages.success(request, f"موجودی و حداقل‌های {brand.name} ذخیره شد.")
+        # Stock quantities have one canonical, confirmed adjustment path.
+        try:
+            with transaction.atomic():
+                for color in colors:
+                    for size in sizes:
+                        values = {}
+                        for field in ("home_min", "total_min"):
+                            raw = request.POST.get(f"{field}_{color.id}_{size.id}")
+                            if raw in (None, ""):
+                                continue
+                            value = _int(raw, -1)
+                            if value < 0:
+                                raise ValueError("حداقل موجودی باید عدد نامنفی باشد.")
+                            values[field] = value
+                        if values:
+                            StockThreshold.objects.update_or_create(brand=brand, size=size, color=color, defaults=values)
+            messages.success(request, "حداقل‌ها ذخیره شدند؛ موجودی کالا تغییر نکرد.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
         return redirect(f"/settings/stock/?brand={brand.id}")
 
     rows = []

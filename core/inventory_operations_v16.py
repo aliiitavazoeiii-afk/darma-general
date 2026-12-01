@@ -7,6 +7,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from . import inventory_operations_v15 as v15
+from . import inventory_safety_v157 as safety_v157
 from . import inventory_transfer_v123 as transfer_v123
 from .brand_colors import colors_for_brand
 from .dateutils import format_jalali
@@ -214,6 +215,10 @@ def inventory_operations(request):
     if request.method == "POST":
         try:
             action = request.POST.get("action")
+            if action == "adjust_confirm":
+                result = safety_v157.confirm(request)
+                messages.success(request, f"اصلاح تأییدشده ثبت شد؛ {len(result['changed'])} رنگ تغییر کرد.")
+                return redirect("inventory_operations")
             brand = Brand.objects.filter(
                 id=request.POST.get("brand"),
                 active=True,
@@ -266,23 +271,9 @@ def inventory_operations(request):
                         raise ValueError(f"{color.name}: موجودی اصلی نمی‌تواند منفی باشد.")
                     color_targets.append((color, target_qty))
 
-                result = v15._bulk_set_inventory_targets(
-                    adjustment_date=v15._date(request.POST.get("date")),
-                    brand=brand,
-                    size=size,
-                    location=location,
-                    color_targets=color_targets,
-                )
-                changed_count = len(result["changed"])
-                unchanged_count = len(result["unchanged"])
-                if changed_count:
-                    messages.success(
-                        request,
-                        f"اصلاح موجودی ثبت شد؛ {changed_count} رنگ بروزرسانی شد"
-                        + (f" و {unchanged_count} رنگ از قبل همان مقدار بود." if unchanged_count else "."),
-                    )
-                else:
-                    messages.info(request, "همه موجودی‌های واردشده از قبل همین مقدار بودند؛ تغییری ثبت نشد.")
+                return safety_v157.preview(request, brand=brand, size=size,
+                    location=location, targets=color_targets,
+                    adjustment_date=v15._date(request.POST.get("date")))
             else:
                 raise ValueError("نوع عملیات موجودی معتبر نیست.")
 

@@ -21,6 +21,7 @@ from . import (
     final_views,
     finance_center_v97,
     inventory_center_v97,
+    inventory_history_v157,
     inventory_operations_v15,
     inventory_operations_v16,
     inventory_operations_v17,
@@ -136,6 +137,7 @@ urlpatterns = [
     path("calculator/target-quote/", calculator_v37.calculator_target_quote, name="calculator_target_quote"),
 
     path("inventory/", inventory_center_v97.inventory_home, name="inventory"),
+    path("inventory/history/", inventory_history_v157.history, name="inventory_history"),
     path("inventory/stock/", inventory_v20.inventory, name="inventory_stock"),
     path("inventory/materials/", inventory_center_v97.raw_materials, name="inventory_materials"),
     path("inventory/materials/action/", inventory_center_v97.raw_material_action, name="inventory_material_action"),

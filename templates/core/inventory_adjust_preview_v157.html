@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% load jalali %}
+{% block title %}تأیید اصلاح موجودی{% endblock %}
+{% block content %}
+<div class="mb-3"><h1 class="page-title">تأیید اصلاح موجودی</h1><p>برند: <b>{{ brand.name }}</b> | سایز: <b>{{ size.name }}</b> | محل: <b>{{ location.title }}</b> | تاریخ: {{ date_j }}</p></div>
+<div class="card mb-3"><div class="card-body">
+<p>هنوز هیچ عددی تغییر نکرده است. مقدار فعلی و مقدار نهایی هر رنگ را کنترل کن.</p>
+{% if danger %}<div class="alert alert-warning">هشدار: حداقل یک رنگ بیش از نصف موجودی خود را از دست می‌دهد. شمارش را دوباره بررسی کن.</div>{% endif %}
+<div class="table-responsive"><table class="table table-bordered align-middle text-center"><thead><tr><th>رنگ</th><th>فعلی</th><th>مقدار نهایی</th><th>اختلاف</th></tr></thead><tbody>
+{% for row in rows %}<tr><td>{{ row.color }}</td><td dir="ltr">{{ row.before|groupnum }}</td><td dir="ltr"><b>{{ row.after|groupnum }}</b></td><td dir="ltr" class="{% if row.delta < 0 %}text-danger{% else %}text-success{% endif %}">{{ row.delta|groupnum }}</td></tr>{% endfor %}
+</tbody></table></div><p>افزایش: {{ increase|groupnum }} عدد | کاهش: {{ decrease|groupnum }} عدد</p>
+<form method="post" action="{% url 'inventory_operations' %}">{% csrf_token %}<input type="hidden" name="action" value="adjust_confirm"><input type="hidden" name="preview_token" value="{{ token }}">
+<label class="d-block mb-3"><input type="checkbox" required name="reviewed" value="yes"> برند، سایز، محل و تمام اعداد نهایی را بررسی کردم.</label>
+<button type="submit" class="btn btn-primary">تأیید نهایی و ثبت</button> <a class="btn btn-outline-light" href="{% url 'inventory_operations' %}">انصراف</a></form></div></div>
+{% endblock %}

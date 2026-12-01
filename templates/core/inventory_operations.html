@@ -111,7 +111,7 @@
           <div class="text-secondary compact-help">تاریخ، برند، سایز و محل را انتخاب کن؛ موجودی واقعی همه رنگ‌های همان ردیف را سریع وارد و یکجا ثبت کن.</div>
         </div>
       </div>
-      <form method="post" class="card-body inventory-op-form" id="bulk-adjust-form">
+      <form method="post" class="card-body inventory-op-form" id="bulk-adjust-form" autocomplete="off">
         {% csrf_token %}
         <input type="hidden" name="action" value="adjust">
         <div class="row g-2 mb-3">
@@ -151,7 +151,7 @@
                 <span class="stock-current-chip stock-total">کل <b data-stock-value="total">0</b></span>
               </div>
               <div class="stock-current-selected">فعلیِ <span data-current-location-label>محل انتخابی</span>: <b data-current-location-value>0</b></div>
-              <input id="adjust-{{ group.brand.id }}-{{ color.id }}" type="number" min="0" class="form-control" name="target_{{ group.brand.id }}_{{ color.id }}" placeholder="مقدار جدید" inputmode="numeric">
+              <input id="adjust-{{ group.brand.id }}-{{ color.id }}" type="number" min="0" class="form-control" name="target_{{ group.brand.id }}_{{ color.id }}" placeholder="مقدار جدید" inputmode="numeric" autocomplete="off" step="1">
             </div>
             {% empty %}
             <div class="text-secondary">رنگ فعالی برای این برند پیدا نشد.</div>
@@ -161,7 +161,7 @@
         {% endfor %}
 
         <div class="text-secondary compact-help mt-2">بالای هر فیلد، موجودی فعلی خانه، خورشید و کل را می‌بینی. «فعلیِ محل انتخابی» با تغییر برند/سایز/محل زنده عوض می‌شود. فیلد ورودی عمداً خالی می‌ماند: خالی = بدون تغییر، 0 = موجودی نهایی صفر. موجودی کل فقط جمع خانه + خورشید است و مستقیم اصلاح نمی‌شود.</div>
-        <button class="btn btn-primary btn-sm mt-3">ثبت اصلاح موجودی</button>
+        <button class="btn btn-primary btn-sm mt-3">بررسی و پیش‌نمایش اصلاح</button>
       </form>
     </div>
   </div>
@@ -299,7 +299,9 @@ document.addEventListener('DOMContentLoaded',function(){
   function syncGroups(){
     const id=brand ? brand.value : '';
     groups.forEach(function(group){
-      group.style.display=(group.dataset.brandId===id)?'block':'none';
+      const visible=group.dataset.brandId===id;
+      group.style.display=visible?'block':'none';
+      group.querySelectorAll('input[name^="target_"]').forEach(input=>input.disabled=!visible);
     });
   }
 
@@ -325,10 +327,15 @@ document.addEventListener('DOMContentLoaded',function(){
     syncAdjustmentStock();
   }
 
-  if(brand) brand.addEventListener('change',syncAdjustmentUI);
-  if(size) size.addEventListener('change',syncAdjustmentStock);
-  if(location) location.addEventListener('change',syncAdjustmentStock);
-  syncAdjustmentUI();
+  function resetAdjustmentInputs(){
+    document.querySelectorAll('#bulk-adjust-form input[name^="target_"]').forEach(input=>input.value='');
+    syncAdjustmentUI();
+  }
+  if(brand) brand.addEventListener('change',resetAdjustmentInputs);
+  if(size) size.addEventListener('change',resetAdjustmentInputs);
+  if(location) location.addEventListener('change',resetAdjustmentInputs);
+  window.addEventListener('pageshow',resetAdjustmentInputs);
+  resetAdjustmentInputs();
 
   if(transferForm){
     transferForm.addEventListener('submit',async function(event){

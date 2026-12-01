@@ -446,3 +446,23 @@ class TapsiStockAllocation(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["item", "color", "location"], name="uniq_tapsi_item_color_location")]
+
+
+class InventoryHistoryEvent(models.Model):
+    """Immutable database-trigger snapshots; no FK deletion cascade."""
+    source = models.CharField(max_length=12, db_index=True)
+    event = models.CharField(max_length=12)
+    kind = models.CharField(max_length=20, db_index=True)
+    object_id = models.BigIntegerField()
+    brand = models.CharField(max_length=50)
+    size = models.CharField(max_length=20)
+    color = models.CharField(max_length=50)
+    location = models.CharField(max_length=20)
+    old_value = models.IntegerField(null=True)
+    new_value = models.IntegerField(null=True)
+    reference = models.CharField(max_length=120, blank=True)
+    occurred_at = models.DateTimeField(db_index=True)
+    original_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ["-occurred_at", "-id"]
