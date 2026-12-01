@@ -18,6 +18,10 @@ from .finance_overview_v104 import finance_kpis
 
 RECEIPT_FILTER_ALL = "all"
 
+def _person_history_options():
+    from .history_views_v158 import _person_options
+    return list(_person_options().items())
+
 
 def _receipt_filter_data(request):
     raw_from = (request.GET.get("receipt_from") or "").strip()
@@ -180,6 +184,7 @@ def payments(request):
         "core/payments_v126.html",
         {
             "section": section,
+            "person_history_options": _person_history_options(),
             "payment_rows": payment_rows,
             "payment_filtered_total": payment_filter["total"] if payment_filter else 0,
             "payment_filtered_count": payment_filter["count"] if payment_filter else 0,

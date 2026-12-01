@@ -291,11 +291,12 @@ def transfer_elastic_to_tailor(material_key, title, qty16=0, qty25=0):
             material_key=material_key, variant=variant,
         ).values_list("unit_price", flat=True).first() or 0
         target = _get_or_create_aggregate(ELASTIC, TAILOR, material_key, title, variant, "کیلو", source_price)
+        group_before = _elastic_total(TAILOR, material_key, variant)
         before_qty = q(target.quantity)
         target.unit_price = _weighted_price(before_qty, target.unit_price, quantity, source_price)
         target.quantity = before_qty + quantity
         target.save()
-        delivery_audit.manual(target, before_qty, q(target.quantity), "delivery")
+        delivery_audit.elastic_group(material_key, title, variant, group_before, group_before + quantity, "delivery")
         moved.append(target)
     return moved
 
