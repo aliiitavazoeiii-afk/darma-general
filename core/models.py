@@ -101,6 +101,9 @@ class SaleLine(models.Model):
         constraints = [models.UniqueConstraint(fields=["day", "product_size"], name="uniq_day_product_size")]
     @property
     def gross_sales(self):
+        if self.quantity and (self.report_edit_data or {}).get("manual"):
+            from .finance import sale_line_metrics
+            return sale_line_metrics(self)["gross"]
         colors = (self.report_edit_data or {}).get("colors")
         if colors and self.quantity:
             return sum(int(v["quantity"]) * int(v["price"]) for v in colors.values())

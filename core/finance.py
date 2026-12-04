@@ -61,7 +61,7 @@ def digikala_fee_for_unit(sale_price, sale_date=None, *, product_code=None, bran
     return _round_toman(commission + processing + vat)
 
 
-def sale_line_metrics(line):
+def base_sale_line_metrics(line):
     qty = int(line.quantity or 0)
     try:
         snap = line.snapshot
@@ -128,3 +128,55 @@ def sale_line_metrics(line):
     profit = gross - digikala_fee - cogs
     margin = (profit / gross * 100) if gross else 0
     return {"gross": gross, "digikala_fee": digikala_fee, "cogs": cogs, "profit": profit, "margin": margin, "shorts": shorts, "packs": qty}
+
+
+# V161: explicitly entered amounts take precedence ONLY for the selected row.
+# No formula or historical snapshot is changed for unedited sales.
+MANUAL_FIELDS = ("gross", "digikala_fee", "cogs", "profit", "margin")
+
+def manual_sale_values(line, color_id=0):
+    return ((getattr(line, "report_edit_data", None) or {}).get("manual") or {}).get(str(color_id), {})
+
+def apply_manual_sale_values(metrics, manual):
+    if not manual:
+        return dict(metrics)
+    result = dict(metrics)
+    for name in ("gross", "digikala_fee", "cogs"):
+        if name in manual:
+            result[name] = int(manual[name])
+    result["profit"] = int(manual["profit"]) if "profit" in manual else (
+        result["gross"] - result["digikala_fee"] - result["cogs"])
+    result["margin"] = float(manual["margin"]) if "margin" in manual else (
+        result["profit"] / result["gross"] * 100 if result["gross"] else 0)
+    return result
+
+def color_sale_metrics(line, color_id, color_data, base=None):
+    base = base if base is not None else base_sale_line_metrics(line)
+    qty = int(color_data["quantity"])
+    price = int(color_data["price"])
+    per_pack = int(base["shorts"]) // int(line.quantity)
+    product = line.product_size.product
+    per_fee = (digikala_fee_for_unit(price, line.day.date,
+               product_code=product.code, brand_name=product.brand.name, pack_qty=per_pack)
+               if five_pack_19_applies(line.day.date, per_pack) else int(color_data["fee"]))
+    gross, cost, fees = qty*price, qty*(int(base["cogs"])//int(line.quantity)), qty*per_fee
+    profit = gross-cost-fees
+    metrics = {"gross":gross, "digikala_fee":fees, "cogs":cost, "profit":profit,
+               "margin":profit/gross*100 if gross else 0, "shorts":qty*per_pack, "packs":qty}
+    return apply_manual_sale_values(metrics, manual_sale_values(line, color_id))
+
+def sale_line_metrics(line):
+    base = base_sale_line_metrics(line)
+    data = getattr(line, "report_edit_data", None) or {}
+    if not line.quantity or not data.get("manual"):
+        return base
+    colors = data.get("colors") or {}
+    if colors:
+        parts = [color_sale_metrics(line, key, color, base) for key,color in colors.items()]
+        result = {key:sum(part[key] for part in parts) for key in
+                  ("gross","digikala_fee","cogs","profit","shorts","packs")}
+        # Aggregated margin is always the weighted effective profit/gross,
+        # not a sum or an average of manually entered percentages.
+        result["margin"] = result["profit"]/result["gross"]*100 if result["gross"] else 0
+        return result
+    return apply_manual_sale_values(base, manual_sale_values(line, 0))

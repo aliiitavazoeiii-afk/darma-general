@@ -210,7 +210,7 @@ def _audit(start, end, limit=30):
                 price, line.day.date, product_code=code, brand_name=brand,
                 pack_qty=pack,
             )
-        if (line.report_edit_data or {}).get("colors"):
+        if (line.report_edit_data or {}).get("colors") or (line.report_edit_data or {}).get("manual"):
             metrics = sale_line_metrics(line)
             expected_claim = metrics["gross"] - metrics["digikala_fee"]
         else:

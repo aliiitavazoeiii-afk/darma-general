@@ -1,5 +1,6 @@
 {% extends 'base.html' %}{% load jalali %}
-{% block title %}صورت فروش {{ jalali_date }} | DARMA{% endblock %}
+{% block title %}صورت فروش {{ jalali_date }} | DARMA{% include 'core/_daily_inline_script_v161.html' %}
+{% endblock %}
 {% block content %}{% include 'core/_mobile_shell.html' %}
 <style>
 .mobile-summary-card{border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.035);padding:13px;margin-bottom:10px}.mobile-metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mobile-metric{padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07)}.mobile-metric span{display:block;color:#9fb0c4;font-size:.68rem}.brand-summary-table{min-width:940px;direction:rtl}.brand-summary-table th,.brand-summary-table td{text-align:center!important;white-space:nowrap}.brand-summary-table th:first-child,.brand-summary-table td:first-child{text-align:right!important}
@@ -19,6 +20,15 @@
 .sold-table-wrap{overflow-x:auto;overscroll-behavior-inline:contain}
 .brand-summary-table td,.brand-summary-table th{border:1px solid rgba(255,255,255,.16)!important;display:table-cell!important;vertical-align:middle}
 .brand-summary-table tbody tr:nth-child(even){background:rgba(255,255,255,.035)}
+/* Inline editor changes only the active row. Inputs remain in their cells. */
+.v161-sale-row.v161-editing td{background:rgba(255,255,255,.065)}
+.v161-sale-row input{width:100%;min-width:94px;max-width:145px;text-align:center;direction:ltr;unicode-bidi:isolate;color:inherit;font-size:.81rem}
+.v161-sale-row input[data-field="quantity"],.v161-sale-row input[data-field="margin"]{min-width:65px;max-width:90px}
+.v161-sale-row input.v161-dirty{border-color:#f0a94c}
+.v161-sale-row .v161-editor-actions{min-width:136px}
+.v161-manual{display:block;color:#ffbd75;font-size:.66rem}
+.v161-status{white-space:normal;max-width:185px;color:#ffb77a;font-size:.7rem}
+.v161-reset{display:block;margin:auto;font-size:.68rem}
 </style>
 <div class="mb-3">{% include 'core/_daily_order_upload.html' %}</div>
 <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4"><div><div class="text-secondary">صورت فروش روزانه</div><h1 class="page-title mb-1 ltr">{{ jalali_date }}</h1><div class="text-secondary">تعداد و قیمت فروش ارسالی را از دکمه ویرایش هر ردیف اصلاح کن؛ رنگ‌های مستقل جدا هستند.</div></div><div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-light" href="{% url 'sale_start' %}">تقویم فروش</a><form method="post" action="{% url 'daily_sale_day_delete' day.id %}" class="m-0">{% csrf_token %}<button class="btn btn-outline-danger" type="submit" onclick="return confirm('کل صورت این روز حذف شود؟ فروش‌های دیجی‌کالا و Dia Gallery و اثر موجودی آن‌ها به‌صورت تراکنشی برمی‌گردد. این عملیات خودکار قابل Undo نیست.')">حذف صورت روز</button></form><a class="btn btn-primary" href="{% url 'sale_brand' day.id %}">ویرایش / ادامه</a></div></div>
@@ -76,10 +86,15 @@
   const rows=[...root.querySelectorAll('.sold-filter-row')];
   const empty=document.getElementById('sold-filter-empty');
   const state=document.getElementById('sold-filter-state');
-  let brand=root.dataset.defaultBrand || 'دارما';
+  const restored = new URLSearchParams(location.search);
+  let brand=restored.get('brand') || root.dataset.defaultBrand || 'دارما';
+  if(!brandButtons.some(b=>b.dataset.brandButton===brand))brand=root.dataset.defaultBrand || 'دارما';
   let size='all';
 
   function apply(){
+    const url=new URL(location.href);
+    url.searchParams.set('brand',brand);url.searchParams.set('size',size);
+    history.replaceState(null,'',url);
     let visible=0;
     rows.forEach(row=>{
       const show=row.dataset.brand===brand && (size==='all' || row.dataset.size===size);
@@ -106,6 +121,9 @@
     apply();
   }));
   selectBrand(brand);
+  const oldSize=restored.get('size');
+  const chosen=sizeButtons.find(b=>!b.disabled&&b.dataset.sizeBrand===brand&&b.dataset.sizeButton===oldSize);
+  if(chosen)chosen.click();
 })();
 </script>
 {% endblock %}

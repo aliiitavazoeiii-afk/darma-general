@@ -1,0 +1,120 @@
+<form id="v161-csrf" class="d-none">{% csrf_token %}</form>
+<script>
+(function(){
+  'use strict';
+  const fields=['quantity','sale_price','gross','digikala_fee','cogs','profit','margin'];
+  const manualFields=fields.slice(2);
+  const csrf=document.querySelector('#v161-csrf input[name=csrfmiddlewaretoken]').value;
+  const states=new WeakMap();
+  const scrollKey='v161-scroll:'+location.pathname;
+  try {
+    const saved=JSON.parse(sessionStorage.getItem(scrollKey)||'null');
+    if(saved){sessionStorage.removeItem(scrollKey);requestAnimationFrame(()=>{
+      window.scrollTo(0,saved.y);
+      document.querySelectorAll('.sold-table-wrap').forEach((el,i)=>{if(saved.x[i]!=null)el.scrollLeft=saved.x[i]});
+    });}
+  } catch(e){}
+  function status(row,text){row.querySelector('.v161-status').textContent=text||'';}
+  function busy(row,on){row.querySelectorAll('button[data-inline-action]').forEach(b=>b.disabled=on);}
+  async function json(url,options){
+    const response=await fetch(url,{credentials:'same-origin',...options,
+      headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json',...(options?.headers||{})}});
+    if(response.redirected)throw Error('نشست کاربری منقضی شده؛ صفحه را تازه کن.');
+    let body;
+    try{body=await response.json();}catch(e){throw Error('پاسخ سرور قابل خواندن نیست؛ صفحه را تازه کن.');}
+    if(!response.ok||!body.ok)throw Error(body.error||'عملیات انجام نشد.');
+    return body;
+  }
+  async function open(row){
+    if(states.has(row))return states.get(row);
+    busy(row,true);status(row,'در حال دریافت اطلاعات…');
+    try{
+      const data=await json(row.dataset.editUrl);
+      const old={quantity:data.quantity,sale_price:data.sale_price,...data.metrics};
+      old.margin=Math.round(old.margin*100)/100;
+      const state={data,old,dirty:new Set(),html:{},reset:false};
+      states.set(row,state);
+      for(const field of fields){
+        const td=row.querySelector('td[data-field="'+field+'"]');
+        state.html[field]=td.innerHTML;
+        const input=document.createElement('input');
+        input.type='number';input.inputMode=field==='margin'?'decimal':'numeric';
+        input.step=field==='margin'?'0.01':'1';
+        if(field!=='profit'&&field!=='margin')input.min=field==='sale_price'?'1':'0';
+        input.value=String(old[field]);input.dataset.field=field;input.className='form-control form-control-sm';
+        input.setAttribute('aria-label',td.closest('table').querySelectorAll('thead th')[td.cellIndex].textContent);
+        input.title=manualFields.includes(field)?'در صورت تغییر، مقدار دستی ذخیره می‌شود؛ خالی = محاسبه خودکار.':'';
+        if(Object.prototype.hasOwnProperty.call(data.manual||{},field))input.classList.add('v161-dirty');
+        input.addEventListener('input',()=>{
+          state.dirty.add(field);
+          input.classList.add('v161-dirty');
+          status(row,'فیلدهای مالی که تغییر ندهی، خودکار محاسبه می‌شوند.');
+        });
+        td.replaceChildren(input);
+      }
+      row.classList.add('v161-editing');
+      row.querySelector('.v161-buttons').classList.add('d-none');
+      row.querySelector('.v161-editor-actions').classList.remove('d-none');
+      status(row,'مقادیر مالی قابل تغییر هستند؛ خالی = خودکار.');
+      return state;
+    }finally{busy(row,false);}
+  }
+  function cancel(row){
+    const state=states.get(row);if(!state)return;
+    for(const field of fields)row.querySelector('td[data-field="'+field+'"]').innerHTML=state.html[field];
+    states.delete(row);row.classList.remove('v161-editing');
+    row.querySelector('.v161-buttons').classList.remove('d-none');
+    row.querySelector('.v161-editor-actions').classList.add('d-none');status(row,'');
+  }
+  async function save(row,forceDelete){
+    const state=states.get(row);if(!state)return;
+    const get=key=>row.querySelector('input[data-field="'+key+'"]');
+    const quantity=forceDelete?'0':get('quantity').value;
+    const price=forceDelete?String(state.old.sale_price):get('sale_price').value;
+    if(quantity===''||price===''||!Number.isInteger(Number(quantity))||Number(quantity)<0||!Number.isInteger(Number(price))||Number(price)<=0)
+      throw Error('تعداد و قیمت معتبر وارد کن.');
+    for(const key of fields){const el=get(key);if(!forceDelete&&el.value!==''&&!el.checkValidity())throw Error('مقدار واردشده معتبر نیست.');}
+    const qtyChanged=Number(quantity)!==Number(state.old.quantity);
+    const baseChanged=qtyChanged||Number(price)!==Number(state.old.sale_price);
+    const overrides={};
+    if(!forceDelete&&Number(quantity)>0)for(const key of manualFields){
+      if(state.dirty.has(key)){
+        const val=get(key).value;
+        if(val===''||Number(val)!==Number(state.old[key])||baseChanged||state.reset)overrides[key]=val;
+      }
+    }
+    const willClear=baseChanged&&Object.keys(state.data.manual||{}).length>0;
+    const warning=qtyChanged?'با تغییر تعداد، موجودی همان رنگ/پک اصلاح می‌شود. مطمئن هستی قبلاً این مقدار را با اصلاح دستی موجودی لحاظ نکرده‌ای؟':'';
+    const clearWarning=willClear?'مبالغ دستی قبلی که دوباره وارد نکنی، خودکار محاسبه می‌شوند.':'';
+    const moneyWarning=Object.values(overrides).some(v=>v!=='')?'مبالغ دستی در گزارش‌های مالی اعمال می‌شوند؛ ممکن است با فرمول استاندارد مغایرت داشته باشند.':'';
+    if((warning||clearWarning||moneyWarning)&&!confirm([warning,clearWarning,moneyWarning].filter(Boolean).join('\n\n')))return;
+    const body=new URLSearchParams({csrfmiddlewaretoken:csrf,token:state.data.token,reviewed:'yes',quantity,sale_price:price});
+    if(state.reset)body.set('reset_manual','yes');
+    for(const key in overrides)body.set('manual_'+key,overrides[key]);
+    busy(row,true);status(row,'در حال ذخیره…');
+    try{
+      await json(row.dataset.editUrl,{method:'POST',body,headers:{'X-CSRFToken':csrf}});
+      // Refresh aggregates and color matrix on the SAME report, retaining filter and scroll.
+      try{sessionStorage.setItem(scrollKey,JSON.stringify({y:window.scrollY,x:[...document.querySelectorAll('.sold-table-wrap')].map(e=>e.scrollLeft)}));}catch(e){}
+      location.reload();
+    }finally{busy(row,false);}
+  }
+  document.addEventListener('click',async e=>{
+    const button=e.target.closest('button[data-inline-action]');if(!button)return;
+    const row=button.closest('.v161-sale-row');if(!row||!row.dataset.editUrl)return;
+    try{
+      const action=button.dataset.inlineAction;
+      if(action==='edit'){await open(row);row.querySelector('input[data-field=quantity]').focus();}
+      else if(action==='cancel')cancel(row);
+      else if(action==='reset'){
+        const state=states.get(row);state.reset=true;
+        manualFields.forEach(key=>{const el=row.querySelector('input[data-field="'+key+'"]');el.value='';el.classList.remove('v161-dirty');state.dirty.delete(key);});
+        status(row,'با ذخیره، مبالغ این ردیف خودکار محاسبه می‌شوند.');
+      }else if(action==='delete'){
+        if(!confirm('همین ردیف از صورت فروش حذف و موجودی آن برگردانده شود؟'))return;
+        await open(row);await save(row,true);
+      }else if(action==='save')await save(row,false);
+    }catch(error){status(row,error.message||'خطا در ذخیره');}
+  });
+})();
+</script>

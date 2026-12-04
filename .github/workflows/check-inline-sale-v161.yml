@@ -1,0 +1,122 @@
+name: V161 inline sales and explicit manual values
+on:
+  push:
+    branches: [v161-inline-sale-edit]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readonly-control-room:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: darma
+          POSTGRES_USER: darma
+          POSTGRES_PASSWORD: darma
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U darma"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_NAME: darma
+      DB_USER: darma
+      DB_PASSWORD: darma
+      DJANGO_SETTINGS_MODULE: config.settings
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Static checks and route/template compilation
+        run: |
+          python -m compileall -q core
+          bash -n server_daily_report_v161.sh
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python - <<'PY'
+          import django
+          django.setup()
+          from django.template.loader import get_template
+          from django.urls import reverse
+          assert reverse('control_room') == '/control-room/'
+          get_template('core/control_room_v156.html')
+          get_template('core/tailor_delivery_history_v158.html')
+          get_template('core/person_payment_history_v158.html')
+          get_template('core/daily_sale_edit_v160.html')
+          get_template('core/daily_report_v45.html')
+          assert reverse('tailor_delivery_history') == '/material-report/tailor-delivery-history/'
+          assert reverse('person_payment_history') == '/payments/person-history/'
+          print('V156_URL_TEMPLATE=PASS')
+          PY
+      - name: Fresh PostgreSQL migrations
+        run: |
+          python manage.py migrate core 0012 --noinput
+          python manage.py shell -c "from core.models import Brand,StockLocation; Brand.objects.get_or_create(name='دارما'); StockLocation.objects.get_or_create(key='home',defaults={'title':'خانه'})"
+          python manage.py migrate --noinput
+          python manage.py migrate --check --noinput
+      - name: All Control Room screens read-only and ERP baseline regressions
+        run: |
+          python - <<'PY'
+          import django
+          django.setup()
+          from django.test import override_settings
+          from django.core.management import call_command
+          with override_settings(MIGRATION_MODULES={'core': None}, STORAGES={'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}):
+              call_command('test', 'core.test_inline_sale_edit_v161', 'core.test_daily_sale_edit_v160', 'core.test_stripe_01_v151', 'core.test_history_v158', 'core.test_v147_flows', 'core.test_payment_filters_v126',
+                           'core.test_material_color_v123', 'core.test_inventory_safety_v157', 'core.test_control_room_v156',
+                           'core.test_five_pack_v155', 'core.test_stripe_01_profit_v153',
+                           'core.test_azar_pack_colors_v152',
+                           interactive=False, verbosity=2)
+          PY
+      - name: PostgreSQL history trigger verification
+        run: |
+          python manage.py shell <<'PY'
+          from django.db import transaction
+          from core.models import Brand, Size, Color, StockLocation, StockBalance, InventoryMovement, InventoryHistoryEvent
+          with transaction.atomic():
+              brand=Brand.objects.get_or_create(name="V157 audit test")[0]
+              size=Size.objects.get_or_create(name="V157")[0]
+              color=Color.objects.get_or_create(name="V157 audit test")[0]
+              loc=StockLocation.objects.get(key="home")
+              b=StockBalance.objects.create(brand=brand,size=size,color=color,location=loc,qty=100)
+              b.qty=40; b.save(update_fields=["qty"])
+              m=InventoryMovement.objects.create(brand=brand,size=size,color=color,location=loc,delta=-60,movement_type="adjust",reference="v157-trigger-test")
+              m.delta=-50; m.save(update_fields=["delta"])
+              m.delete()
+              assert list(InventoryHistoryEvent.objects.filter(source="balance",brand=brand.name,event="update").values_list("old_value","new_value"))==[(100,40)]
+              assert set(InventoryHistoryEvent.objects.filter(reference="v157-trigger-test").values_list("event",flat=True))=={"insert","update","delete"}
+              transaction.set_rollback(True)
+          print("V157_TRIGGER_AUDIT=PASS")
+          PY
+      - name: Legacy handoff triggers on real migrated PostgreSQL
+        run: |
+          python manage.py shell <<'PY'
+          from django.db import transaction
+          from django.utils import timezone
+          from core.models import FabricRoll, Color, ElasticBalance, ElasticMovement, TailorDeliveryHistory
+          from core.final_services import sync_elastic_movement
+          with transaction.atomic():
+              c=Color.objects.create(name="V158 audit test")
+              roll=FabricRoll.objects.create(code="V158 audit test",color=c,purchase_date=timezone.localdate(),weight_kg=10,price_per_kg=100)
+              roll.location="pedram"; roll.save(update_fields=["location"])
+              roll.location="consumed"; roll.save(update_fields=["location"])
+              assert TailorDeliveryHistory.objects.filter(reference=f"legacy-roll:{roll.pk}").count()==1
+              e=ElasticBalance.objects.create(name="V158",warehouse_kg=20)
+              m=ElasticMovement.objects.create(date=timezone.localdate(),elastic=e,kind="transfer",qty_kg=3)
+              sync_elastic_movement(m)
+              sync_elastic_movement(m)
+              assert TailorDeliveryHistory.objects.filter(reference=f"legacy-elastic:{m.pk}").count()==1
+              assert TailorDeliveryHistory.objects.get(reference=f"legacy-elastic:{m.pk}").delta==3
+              transaction.set_rollback(True)
+          print("V158_LEGACY_AUDIT=PASS")
+          PY

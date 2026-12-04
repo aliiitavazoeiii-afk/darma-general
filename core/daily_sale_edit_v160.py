@@ -1,13 +1,16 @@
 """Exact historical allocation deltas; preserve original cost snapshots."""
 from collections import defaultdict
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from .dateutils import format_jalali
-from .finance import sale_line_metrics, digikala_fee_for_unit
+from .finance import (sale_line_metrics, base_sale_line_metrics, digikala_fee_for_unit,
+                      color_sale_metrics, manual_sale_values, MANUAL_FIELDS)
 from .finance_excel_v9 import sync_sale_receivable
 from .final_services import _stock, _record_stock
 from .models import (Brand, Color, SaleDay, SaleLine, SaleAllocation, SaleShortage,
@@ -50,7 +53,7 @@ def color_prices(line, metrics=None, allocations=None):
     """Infer original prices only from the actual old line and allocations."""
     if not variable(line):
         return {}
-    m = metrics or sale_line_metrics(line)
+    m = metrics if metrics is not None else base_sale_line_metrics(line)
     qty = int(line.quantity)
     if qty <= 0:
         return {}
@@ -86,32 +89,37 @@ def color_prices(line, metrics=None, allocations=None):
                               "color":names[color_id]}
     return out
 
+def _manual_info(line, color_id, metrics, price):
+    manual=manual_sale_values(line,color_id)
+    gross,fees,cost,profit=(metrics[k] for k in ("gross","digikala_fee","cogs","profit"))
+    calculated_margin=profit/gross*100 if gross else 0
+    return {
+        "manual":manual, "manual_keys":list(manual),
+        "manual_conflict":bool(manual) and (
+            gross!=metrics["packs"]*price or profit!=gross-fees-cost
+            or abs(metrics["margin"]-calculated_margin)>0.005),
+    }
+
 def display_rows(row):
-    """Split only single-color SKUs, never the pieces inside a mixed pack."""
-    line = row["line"]
-    original = {**row, "price":int(line.sale_price), "color_id":0, "edit_error":""}
+    """Split only single-color SKUs, never pieces inside a mixed pack."""
+    line=row["line"]
+    original={**row,"price":int(line.sale_price),"color_id":0,"edit_error":"",
+              **_manual_info(line,0,row,int(line.sale_price))}
     if not variable(line):
         return [original]
     try:
-        colors = color_prices(line, row)
+        base=base_sale_line_metrics(line)
+        colors=color_prices(line,base)
     except ValueError as exc:
-        return [{**original, "edit_error":str(exc)}]
-    out = []
-    per_pack = pack(line,row)
-    per_pack_cogs = int(row["cogs"]) // int(line.quantity)
+        return [{**original,"edit_error":str(exc)}]
+    out=[]
+    per_pack=pack(line,base)
     for key,v in colors.items():
-        qty,price = v["quantity"],v["price"]
-        gross = qty*price
-        # Canonical V155 override is retained if a future variable five-pack exists.
-        from .digikala_five_pack_v155 import applies_to
-        unit_fee = fee(line,price,per_pack) if applies_to(line.day.date,per_pack) else v["fee"]
-        cost = qty*per_pack_cogs
-        fees = qty*unit_fee
-        profit = gross-cost-fees
-        out.append({**row,"color_id":int(key),"price":price,"edit_error":"",
+        qty,price=v["quantity"],v["price"]
+        metrics=color_sale_metrics(line,key,v,base)
+        out.append({**row,**metrics,"color_id":int(key),"price":price,"edit_error":"",
                     "colors":[{"name":v["color"],"qty":qty*per_pack,"replacement_qty":0}],
-                    "packs":qty,"shorts":qty*per_pack,"gross":gross,"cogs":cost,
-                    "digikala_fee":fees,"profit":profit,"margin":profit/gross*100 if gross else 0})
+                    **_manual_info(line,key,metrics,price)})
     return out
 
 def _signature(line):
@@ -220,8 +228,27 @@ def _update_shortages(line, color_changes, additions):
             SaleShortage.objects.create(sale_line=line,source_color_id=color_id,
                                         qty=additions[color_id],resolved=False)
 
+def _manual_input(values):
+    cleaned={}
+    for key,value in (values or {}).items():
+        if key not in MANUAL_FIELDS:
+            raise ValueError("فیلد مالی ناشناخته است.")
+        if value is None or str(value).strip()=="":
+            cleaned[key]=None
+        elif key=="margin":
+            try:
+                number=Decimal(str(value).strip())
+                if not number.is_finite() or abs(number)>Decimal("1000000"):
+                    raise ValueError("درصد سود خارج از محدوده است.")
+                cleaned[key]=float(number.quantize(Decimal("0.01"),rounding=ROUND_HALF_UP))
+            except (InvalidOperation,TypeError):
+                raise ValueError("درصد سود معتبر نیست.")
+        else:
+            cleaned[key]=_number(value,key,-10**15 if key=="profit" else 0,10**15)
+    return cleaned
+
 @transaction.atomic
-def update(line_id, color_id, quantity, price, expected=None):
+def update(line_id, color_id, quantity, price, expected=None, *, manual=None, reset_manual=False):
     day_id=SaleLine.objects.only("day_id").get(pk=line_id).day_id
     SaleDay.objects.select_for_update().get(pk=day_id)
     line=SaleLine.objects.select_for_update().select_related("day","product_size__product__brand",
@@ -232,13 +259,24 @@ def update(line_id, color_id, quantity, price, expected=None):
         raise ValueError("صورت فروش بعد از باز شدن فرم تغییر کرده است؛ دوباره بررسی کن.")
     quantity=_number(quantity,"تعداد")
     price=_number(price,"قیمت",1,1000000000000)
-    m=sale_line_metrics(line)
+    m=base_sale_line_metrics(line)
     p=pack(line,m)
     allocations=_allocations(line)
     current,colors=_selection(line,color_id,m,allocations)
     old=int(current["quantity"])
     old_price=int(current["price"])
-    if old==quantity and old_price==price:
+    old_manual=dict(manual_sale_values(line,color_id))
+    # Absolute row totals must not silently survive a new quantity/price.
+    # An explicitly edited value in the submitted form is kept.
+    new_manual={} if reset_manual or old!=quantity or old_price!=price else dict(old_manual)
+    for key,value in _manual_input(manual).items():
+        if value is None:
+            new_manual.pop(key,None)
+        else:
+            new_manual[key]=value
+    if quantity==0:
+        new_manual={}
+    if old==quantity and old_price==price and old_manual==new_manual:
         return line,False
     total=int(line.quantity)+quantity-old
     if total>2147483647 or not p or total*p>2147483647:
@@ -276,6 +314,15 @@ def update(line_id, color_id, quantity, price, expected=None):
         if old_price!=price:
             snap.digikala_fee_unit=fee(line,price,p)
             snap.save(update_fields=["digikala_fee_unit","updated_at"])
+    manual_rows=dict(data.get("manual") or {})
+    if new_manual:
+        manual_rows[str(color_id)]=new_manual
+    else:
+        manual_rows.pop(str(color_id),None)
+    if manual_rows:
+        data["manual"]=manual_rows
+    else:
+        data.pop("manual",None)
     line.quantity=total
     line.report_edit_data=data
     line.save(update_fields=["quantity","inventory_applied_quantity","sale_price","report_edit_data"])
@@ -285,8 +332,14 @@ def update(line_id, color_id, quantity, price, expected=None):
 @login_required
 @require_http_methods(["GET","POST"])
 def edit(request,line_id,color_id):
+    inline=request.headers.get("X-Requested-With")=="XMLHttpRequest"
     line=get_object_or_404(SaleLine.objects.select_related("day","product_size__product__brand",
                     "product_size__size"),pk=line_id,quantity__gt=0)
+    def fail(exc):
+        if inline:
+            return JsonResponse({"ok":False,"error":str(exc)},status=400)
+        messages.error(request,str(exc))
+        return redirect("daily_report",day_id=line.day_id)
     if request.method=="POST":
         try:
             if request.POST.get("reviewed")!="yes":
@@ -294,20 +347,30 @@ def edit(request,line_id,color_id):
             token=signing.loads(request.POST.get("token",""),salt=SALT,max_age=900)
             if (token["user"],token["line"],token["color"])!=(request.user.pk,line_id,color_id):
                 raise ValueError("فرم متعلق به این ردیف نیست.")
+            overrides={key:request.POST["manual_"+key] for key in MANUAL_FIELDS
+                       if "manual_"+key in request.POST}
             _,changed=update(line_id,color_id,request.POST.get("quantity"),
-                             request.POST.get("sale_price"),token["state"])
+                             request.POST.get("sale_price"),token["state"],
+                             manual=overrides,reset_manual=request.POST.get("reset_manual")=="yes")
+            if inline:
+                return JsonResponse({"ok":True,"changed":changed})
             messages.success(request,"تعداد، قیمت و اثر موجودی/طلب همین ردیف اصلاح شد." if changed else "تغییری ثبت نشد.")
             return redirect("daily_report",day_id=line.day_id)
         except (ValueError,signing.BadSignature,SaleLine.DoesNotExist) as exc:
-            messages.error(request,str(exc))
-            return redirect("daily_report",day_id=line.day_id)
+            return fail(exc)
     try:
-        current,_=_selection(line,color_id,sale_line_metrics(line),_allocations(line))
+        base=base_sale_line_metrics(line)
+        current,_=_selection(line,color_id,base,_allocations(line))
+        metrics=(color_sale_metrics(line,color_id,current,base) if variable(line)
+                 else sale_line_metrics(line))
     except ValueError as exc:
-        messages.error(request,str(exc))
-        return redirect("daily_report",day_id=line.day_id)
+        return fail(exc)
     token=signing.dumps({"user":request.user.pk,"line":line_id,"color":color_id,
                          "state":_signature(line)},salt=SALT)
+    if inline:
+        return JsonResponse({"ok":True,"token":token,"quantity":current["quantity"],
+             "sale_price":current["price"],"metrics":metrics,
+             "manual":manual_sale_values(line,color_id),"pack_qty":pack(line,base)})
     return render(request,"core/daily_sale_edit_v160.html",{"line":line,"current":current,
             "pack_qty":pack(line),"token":token,"delete":request.GET.get("delete")=="1",
             "date_j":format_jalali(line.day.date)})
