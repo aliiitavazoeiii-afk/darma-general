@@ -126,3 +126,29 @@ class DailySaleEditV160Tests(TestCase):
         self.client.post(url,{"token":token,"quantity":0,"sale_price":150000,"reviewed":"yes"})
         self.assertEqual(self.stock("سفید"),100)
         self.assertEqual(self.stock("مشکی"),98)
+
+    def test_stripe_fee_preserves_date_rule_and_color_labels(self):
+        self.day.date=date(2026,11,26)
+        self.day.save(update_fields=["date"])
+        stripe=Color.objects.create(name="راه راه")
+        stripe_black=Color.objects.create(name="راه راه مشکی")
+        for color in (stripe,stripe_black):
+            StockBalance.objects.create(brand=self.brand,size=self.size,color=color,location=self.home,qty=100)
+        line=self.line("rahrah-01",1,4,162500)
+        sync_variant_inventory(line,{"راه راه":2,"راه راه مشکی":2})
+        update(line.pk,stripe_black.pk,2,170000)
+        line.refresh_from_db()
+        m=sale_line_metrics(line)
+        self.assertEqual(m["digikala_fee"],2*digikala_fee_for_unit(162500,self.day.date,product_code="rahrah-01",brand_name="دارما",pack_qty=1)+2*digikala_fee_for_unit(170000,self.day.date,product_code="rahrah-01",brand_name="دارما",pack_qty=1))
+        self.assertEqual({row["colors"][0]["name"] for row in display_rows({"line":line,**m})},{"سرمه‌ای","مشکی"})
+        update(line.pk,stripe.pk,0,162500)
+        self.assertEqual(StockBalance.objects.get(brand=self.brand,size=self.size,color=stripe,location=self.home).qty,100)
+        self.assertEqual(StockBalance.objects.get(brand=self.brand,size=self.size,color=stripe_black,location=self.home).qty,98)
+
+    def test_variable_ten_pack_uses_packages_not_pieces(self):
+        line=self.line("mass-06",10,3,1500000)
+        sync_variant_inventory(line,{"سفید":2,"مشکی":1})
+        update(line.pk,self.colors["سفید"].pk,1,1500000)
+        line.refresh_from_db()
+        self.assertEqual((self.stock("سفید"),self.stock("مشکی")),(90,90))
+        self.assertEqual((line.quantity,sale_line_metrics(line)["shorts"]),(2,20))

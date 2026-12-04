@@ -63,7 +63,11 @@ def color_prices(line, metrics=None, allocations=None):
         if a.is_replacement or a.location.key != StockLocation.HOME:
             raise ValueError("این فروش رنگی گردش جایگزین یا محل نامعمول دارد؛ تفکیک امن ممکن نیست.")
         groups[a.color_id] += int(a.qty)
-        names[a.color_id] = a.color.name
+        if line.product_size.product.code == "rahrah-01":
+            names[a.color_id] = {"راه راه":"سرمه‌ای", "راه راه مشکی":"مشکی",
+                "راه راه طوسی":"طوسی", "راه راه قرمز":"قرمز"}.get(a.color.name,a.color.name)
+        else:
+            names[a.color_id] = a.color.name
     saved = (line.report_edit_data or {}).get("colors") or {}
     if saved and set(saved) != {str(k) for k in groups}:
         raise ValueError("رنگ‌های ثبت‌شده با Allocation فروش همخوان نیست.")
@@ -142,6 +146,8 @@ def _targets(line, groups, color_id, old, new, pack_qty):
     # recalculate a different color or the current catalog composition.
     result = {}
     if variable(line):
+        if line.shortages.filter(target_color__isnull=False).exists() or line.replacements.exists():
+            raise ValueError("این فروش رنگی جایگزینی قدیمی دارد؛ برای برگشت دقیق باید بررسی شود.")
         selected = [(key,rows) for key,rows in groups.items() if key[0]==color_id]
         if len(selected)!=1:
             raise ValueError("گردش دقیق رنگ انتخاب‌شده قابل تشخیص نیست.")
@@ -247,6 +253,8 @@ def update(line_id, color_id, quantity, price, expected=None):
             line.replacements.all().delete()
         else:
             _update_shortages(line,changes,shortages)
+            if variable(line) and quantity==0:
+                line.shortages.filter(source_color_id=color_id).delete()
         line.inventory_applied_quantity=total
         if sum(line.allocations.values_list("qty",flat=True))!=total*p:
             raise ValueError("کنترل مجموع موجودی ناموفق بود؛ تمام تغییرات برگشت خورد.")

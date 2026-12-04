@@ -17,6 +17,8 @@
 .v160-sale-table .v160-actions{white-space:nowrap}
 .v160-sale-table bdi{direction:ltr;unicode-bidi:isolate}
 .sold-table-wrap{overflow-x:auto;overscroll-behavior-inline:contain}
+.brand-summary-table td,.brand-summary-table th{border:1px solid rgba(255,255,255,.16)!important;display:table-cell!important;vertical-align:middle}
+.brand-summary-table tbody tr:nth-child(even){background:rgba(255,255,255,.035)}
 </style>
 <div class="mb-3">{% include 'core/_daily_order_upload.html' %}</div>
 <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4"><div><div class="text-secondary">صورت فروش روزانه</div><h1 class="page-title mb-1 ltr">{{ jalali_date }}</h1><div class="text-secondary">تعداد و قیمت فروش ارسالی را از دکمه ویرایش هر ردیف اصلاح کن؛ رنگ‌های مستقل جدا هستند.</div></div><div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-light" href="{% url 'sale_start' %}">تقویم فروش</a><form method="post" action="{% url 'daily_sale_day_delete' day.id %}" class="m-0">{% csrf_token %}<button class="btn btn-outline-danger" type="submit" onclick="return confirm('کل صورت این روز حذف شود؟ فروش‌های دیجی‌کالا و Dia Gallery و اثر موجودی آن‌ها به‌صورت تراکنشی برمی‌گردد. این عملیات خودکار قابل Undo نیست.')">حذف صورت روز</button></form><a class="btn btn-primary" href="{% url 'sale_brand' day.id %}">ویرایش / ادامه</a></div></div>

@@ -36,6 +36,9 @@ def sale_line_save(request):
 
     qty = max(0, _int(request.POST.get("quantity")))
     price = max(0, _int(request.POST.get("sale_price"), sale_price_for(ps, day.date)))
+    from .variant_sale_v12 import is_variable_color_product_code
+    if ps.product.brand.name == "دارما" and is_variable_color_product_code(ps.product.code):
+        return HttpResponse("رنگ این کالا از عنوان اکسل تعیین می‌شود؛ برای اصلاح از صورت فروش تفکیکی استفاده کن.",status=409)
     line, _ = SaleLine.objects.select_for_update().get_or_create(
         day=day,
         product_size=ps,
@@ -71,6 +74,9 @@ def sale_line_save(request):
 @require_POST
 @transaction.atomic
 def shortage_resolve(request, shortage_id):
+    seed = get_object_or_404(SaleShortage.objects.select_related("sale_line"),id=shortage_id)
+    SaleDay.objects.select_for_update().get(pk=seed.sale_line.day_id)
+    SaleLine.objects.select_for_update().get(pk=seed.sale_line_id)
     shortage = get_object_or_404(
         SaleShortage.objects.select_for_update().select_related("sale_line__product_size__product__brand", "sale_line__product_size__size"),
         id=shortage_id,

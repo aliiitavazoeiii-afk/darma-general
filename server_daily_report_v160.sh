@@ -8,22 +8,32 @@ restore_image() {
     docker image tag "$saved_tag" "$service_tag"
     docker compose up -d --no-deps --no-build --force-recreate web
 }
-if [[ "${1:-}" == rollback ]]; then
-    # A maintenance window closes the check-to-restart race.
-    docker compose stop web
-    trap 'docker compose up -d --no-deps --no-build web || true' ERR
-    test -s "$STATE"
+rollback_is_safe() {
+    local exists result
+    exists=$(docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -At' <<'SQL'
+SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='core_saleline' AND column_name='report_edit_data');
+SQL
+) || return 1
+    if [[ "$exists" == f ]]; then return 0; fi
+    [[ "$exists" == t ]] || return 1
     result=$(docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -At' <<'SQL'
 SELECT CASE WHEN EXISTS(SELECT 1 FROM core_saleline WHERE report_edit_data <> '{}'::jsonb) THEN 'UNSAFE' ELSE 'SAFE' END;
 SQL
-)
-    if [[ "$result" != SAFE ]]; then
-        echo "ROLLBACK_REFUSED: edited daily sales exist; old app would miscalculate color prices." >&2
-        docker compose up -d --no-deps --no-build web
-        exit 1
+) || return 1
+    [[ "$result" == SAFE ]]
+}
+safe_rollback() {
+    test -s "$STATE" || return 1
+    docker compose stop web || return 1
+    if ! rollback_is_safe; then
+        echo "ROLLBACK_REFUSED: edited daily sales exist or safety check failed. Preserve data and use a forward fix." >&2
+        docker compose up -d --no-deps --no-build web || true
+        return 1
     fi
     restore_image
-    trap - ERR
+}
+if [[ "${1:-}" == rollback ]]; then
+    safe_rollback
     echo "V160_WEB_ROLLBACK=READY"
     exit 0
 fi
@@ -50,7 +60,7 @@ docker compose build web
 docker compose run --rm --entrypoint python web manage.py check
 docker compose run --rm --entrypoint python web manage.py makemigrations --check --dry-run
 docker compose run --rm --entrypoint python web manage.py shell -c "from django.db import connection; from django.db.migrations.executor import MigrationExecutor; from django.template.loader import get_template; e=MigrationExecutor(connection); p=e.migration_plan(e.loader.graph.leaf_nodes()); assert len(p)==1 and not p[0][1] and p[0][0].app_label=='core' and p[0][0].name=='0028_daily_report_color_prices_v160',p; get_template('core/daily_report_v45.html'); get_template('core/daily_sale_edit_v160.html')"
-trap 'code=$?; trap - ERR; echo "V160 deployment failed before completion; restore previous web image" >&2; restore_image || true; exit "$code"' ERR
+trap 'code=$?; trap - ERR; echo "V160 deployment failed before completion; restore previous web image" >&2; safe_rollback || true; exit "$code"' ERR
 docker compose stop web
 docker compose run --rm --entrypoint python web manage.py migrate --noinput
 docker compose up -d --no-deps --no-build --force-recreate web
