@@ -13,7 +13,7 @@ from .finance import digikala_fee_for_unit
 from .finance_excel_v9 import sync_sale_receivable
 from .models import DiaGallerySale, SaleDay, SaleLine, TapsiOrder
 from .sale_inventory_v19 import sync_sale_inventory_v19
-from .variant_sale_v12 import VARIANT_PRODUCT_CODE, sync_variant_inventory
+from .variant_sale_v12 import is_variable_color_product_code, sync_variant_inventory
 
 
 class SaleDayDeleteError(RuntimeError):
@@ -33,7 +33,7 @@ def _report_redirect(line):
 
 def _is_variant_s3(line):
     product = line.product_size.product
-    return product.brand.name == "دارما" and product.code == VARIANT_PRODUCT_CODE
+    return product.brand.name == "دارما" and is_variable_color_product_code(product.code)
 
 
 def _validate_day_sale_line_reversal(line):
@@ -145,6 +145,9 @@ def sale_price_update(request, line_id):
         ),
         id=line_id,
     )
+    if line.report_edit_data or _is_variant_s3(line):
+        messages.error(request, "برای ویرایش این فروش از ردیف تفکیکی صورت فروش استفاده کن.")
+        return _report_redirect(line)
     price = _money(request.POST.get("sale_price"))
     if price <= 0:
         messages.error(request, "قیمت فروش باید بیشتر از صفر باشد.")
@@ -167,7 +170,9 @@ def sale_price_update(request, line_id):
     if snap is None:
         snapshot_sale_line(line, line.product_size, price)
     else:
-        snap.digikala_fee_unit = digikala_fee_for_unit(price)
+        snap.digikala_fee_unit = digikala_fee_for_unit(price, line.day.date,
+            product_code=line.product_size.product.code,
+            brand_name=line.product_size.product.brand.name, pack_qty=snap.pack_qty)
         snap.save(update_fields=["digikala_fee_unit", "updated_at"])
 
     sync_sale_receivable(line)
@@ -191,13 +196,14 @@ def sale_line_delete(request, line_id):
     day_id = line.day_id
     label = f"{line.product_size.product.code} / {line.product_size.size.name}"
 
-    # Quantity zero is the supported inventory-reversal path. It restores all
-    # allocations first; only after finance is cleared is the SaleLine deleted.
-    line.quantity = 0
-    line.save(update_fields=["quantity"])
-    sync_sale_inventory_v19(line)
-    sync_sale_receivable(line)
-    line.delete()
+    if line.report_edit_data or _is_variant_s3(line):
+        messages.error(request,"برای حذف رنگ یا ردیف از صورت فروش جدید استفاده کن.")
+        return _report_redirect(line)
+    try:
+        _reverse_and_delete_sale_line_for_day(line)
+    except SaleDayDeleteError as exc:
+        messages.error(request,str(exc))
+        return _report_redirect(line)
 
     messages.success(request, f"فروش {label} حذف شد و اثر موجودی و طلب دیجی آن برگشت.")
     return redirect("daily_report", day_id=day_id)

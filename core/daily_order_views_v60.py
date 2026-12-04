@@ -89,6 +89,7 @@ def _preseed_date_effective_prices(day, file_bytes, filename):
 
 @transaction.atomic
 def apply_delivery_report_v60(day, file_bytes, filename=""):
+    day = SaleDay.objects.select_for_update().get(pk=day.pk)
     preview = preview_delivery_report(file_bytes, filename)
     _preseed_date_effective_prices_from_preview(day, preview)
     return apply_delivery_preview(day, preview)
@@ -96,6 +97,7 @@ def apply_delivery_report_v60(day, file_bytes, filename=""):
 
 @transaction.atomic
 def apply_delivery_reports_v60(day, reports):
+    day = SaleDay.objects.select_for_update().get(pk=day.pk)
     preview = preview_delivery_reports(reports)
     _preseed_date_effective_prices_from_preview(day, preview)
     return apply_delivery_preview(day, preview)

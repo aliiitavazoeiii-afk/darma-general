@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, render
 from .dateutils import format_jalali
 from .dia_gallery_v45 import dia_gallery_day_metrics
 from .finance import sale_line_metrics
+from .daily_sale_edit_v160 import display_rows
 from .models import SaleDay, SaleLine
 from .telegram_inventory_alerts_v20 import notify_after_daily_report
 
@@ -286,9 +287,10 @@ def daily_report(request, day_id):
         if brand_name not in preferred:
             ordered_brands.append((brand_name, values))
 
-    filter_brands = _build_filter_brands(detail_rows)
-    primary_detail_rows = [row for row in detail_rows if row["brand_name"] in PRIMARY_REPORT_BRANDS]
-    other_detail_rows = [row for row in detail_rows if row["brand_name"] not in PRIMARY_REPORT_BRANDS]
+    expanded = [child for row in detail_rows for child in display_rows(row)]
+    filter_brands = _build_filter_brands(expanded)
+    primary_detail_rows = [row for row in expanded if row["brand_name"] in PRIMARY_REPORT_BRANDS]
+    other_detail_rows = [row for row in expanded if row["brand_name"] not in PRIMARY_REPORT_BRANDS]
     color_size_matrix = _build_color_size_matrix(detail_rows)
 
     default_brand = "دارما"

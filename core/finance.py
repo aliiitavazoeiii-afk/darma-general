@@ -91,6 +91,21 @@ def sale_line_metrics(line):
         )
     )
     digikala_fee = qty * fee_unit
+    # V160 stores independent prices and frozen unit fees only for explicitly
+    # edited variable-color sales. Existing rows keep their historical formula.
+    color_prices = (getattr(line, "report_edit_data", None) or {}).get("colors")
+    if qty and color_prices:
+        if sum(int(v["quantity"]) for v in color_prices.values()) != qty:
+            raise ValueError("مجموع تعداد رنگ‌های صورت فروش با سند اصلی برابر نیست.")
+        gross = sum(int(v["quantity"]) * int(v["price"]) for v in color_prices.values())
+        digikala_fee = sum(
+            int(v["quantity"]) * (
+                digikala_fee_for_unit(int(v["price"]), line.day.date,
+                    product_code=line.product_size.product.code,
+                    brand_name=line.product_size.product.brand.name, pack_qty=pack_qty)
+                if recompute_promo_fee else int(v["fee"])
+            ) for v in color_prices.values()
+        )
     shorts = qty * pack_qty
 
     if snap and int(snap.unit_cost or 0) > 0:

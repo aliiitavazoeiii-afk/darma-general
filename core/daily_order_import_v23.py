@@ -227,8 +227,11 @@ def preview_delivery_reports(reports: list[tuple[bytes, str]]) -> dict:
 
 @transaction.atomic
 def apply_delivery_preview(day: SaleDay, preview: dict) -> dict:
+    day = SaleDay.objects.select_for_update().get(pk=day.pk)
     if preview["errors"]:
         raise base.DailyOrderImportError("\n".join(preview["errors"]))
+    if SaleLine.objects.filter(day=day,product_size__product__brand__name__in=v12.IMPORT_BRANDS).exclude(report_edit_data={}).exists():
+        raise base.DailyOrderImportError("این صورت پس از ورود اکسل دستی اصلاح شده است؛ برای جلوگیری از ثبت مجدد کالای ارسال‌نشده، ورود مجدد متوقف شد. اصلاحات را از صورت فروش انجام بده.")
 
     quantity_by_key = defaultdict(int)
     variant_colors_by_key = defaultdict(lambda: defaultdict(int))

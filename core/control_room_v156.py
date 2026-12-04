@@ -210,7 +210,11 @@ def _audit(start, end, limit=30):
                 price, line.day.date, product_code=code, brand_name=brand,
                 pack_qty=pack,
             )
-        expected_claim = (price - effective_fee) * qty
+        if (line.report_edit_data or {}).get("colors"):
+            metrics = sale_line_metrics(line)
+            expected_claim = metrics["gross"] - metrics["digikala_fee"]
+        else:
+            expected_claim = (price - effective_fee) * qty
         entries = ledger_by_ref.get(f"sale:{line.pk}:digikala", [])
         if len(entries) != 1 or int(entries[0]) != expected_claim:
             ledger_gap += 1

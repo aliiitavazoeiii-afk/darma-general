@@ -88,7 +88,9 @@ def _period_data(start, end):
             _add(aggregate, m)
         sale_rows.append([
             _label_date(d), brand, p.code, size, int(line.quantity or 0),
-            int(m["shorts"]), int(line.sale_price or 0), int(m["gross"]),
+            int(m["shorts"]), (int(m["gross"]) / int(line.quantity)
+                if (line.report_edit_data or {}).get("colors") and line.quantity
+                else int(line.sale_price or 0)), int(m["gross"]),
             int(m["digikala_fee"]), int(m["cogs"]), int(m["profit"]), _percent(m),
             int(line.id),
         ])
@@ -353,7 +355,7 @@ def export_monthly_report_xlsx(request):
     sheets.insert(2, Sheet(
         "ریز فروش ماه",
         ["تاریخ", "برند", "کد محصول / رنگ", "سایز", "تعداد پک", "تعداد شورت",
-         "فی فروش", "فروش", "کارمزد", "بهای کالا", "سود", "حاشیه سود ٪", "شناسه"],
+         "فی فروش (میانگین در چندقیمتی)", "فروش", "کارمزد", "بهای کالا", "سود", "حاشیه سود ٪", "شناسه"],
         data["sale_rows"],
         widths=(17, 20, 29, 13, 16, 18, 20, 22, 22, 22, 22, 19, 16),
         money_columns=(7, 8, 9, 10, 11), percent_columns=(12,),

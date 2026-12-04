@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% load jalali %}
+{% block title %}اصلاح ردیف صورت فروش{% endblock %}
+{% block content %}
+{% include 'core/_mobile_shell.html' %}
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-3"><h1 class="page-title">{% if delete %}حذف از صورت فروش{% else %}ویرایش ردیف فروش{% endif %}</h1><a class="btn btn-outline-light" href="{% url 'daily_report' line.day_id %}">بازگشت</a></div>
+<div class="card" style="max-width:680px"><div class="card-body">
+<p><strong>{{ line.product_size.product.brand.name }} · <bdi>{{ line.product_size.product.code }}</bdi> · <bdi>{{ line.product_size.size.name }}</bdi> · {{ current.color }}</strong><br><span class="text-secondary">{{ date_j }} · هر کالا {{ pack_qty }} عدد شورت</span></p>
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<div class="row g-3"><div class="col-6"><label class="form-label">تعداد فعلی {{ current.quantity|groupnum }} · تعداد جدید</label><input class="form-control" dir="ltr" type="number" min="0" max="2147483647" name="quantity" value="{% if delete %}0{% else %}{{ current.quantity }}{% endif %}" required {% if delete %}readonly{% endif %}></div><div class="col-6"><label class="form-label">قیمت فروش واحد (تومان)</label><input class="form-control" dir="ltr" type="number" name="sale_price" min="1" max="1000000000000" value="{{ current.price }}" required {% if delete %}readonly{% endif %}></div></div>
+<p class="text-secondary mt-3">صفر یعنی حذف همین ردیف. تعداد به واحد فروش (پک یا تکی) است. کاهش تعداد، اقلام ارسال‌نشده را بر اساس Allocation واقعی برمی‌گرداند؛ فقط قیمت فروش و هزینه وابسته آن تغییر می‌کند و بهای تاریخی هر عدد محفوظ است.</p>
+<p class="text-warning small">اگر شمارش یا اصلاح دستی موجودی بعد از این فروش، اقلام ارسال‌نشده را قبلاً لحاظ کرده، کاهش تعداد ممکن است باعث دوباره‌شماری شود. قبل از ذخیره از این موضوع مطمئن شو.</p>
+<label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="reviewed" value="yes" required><span class="form-check-label">تعداد، قیمت و رنگ را بررسی کردم و اثر تغییر تعداد قبلاً در اصلاح دستی موجودی لحاظ نشده است.</span></label>
+<div class="d-flex gap-2"><button class="btn {% if delete %}btn-danger{% else %}btn-primary{% endif %}">{% if delete %}تأیید حذف و برگشت موجودی{% else %}ذخیره تغییرات{% endif %}</button><a class="btn btn-outline-light" href="{% url 'daily_report' line.day_id %}">انصراف</a></div></form></div></div>
+{% endblock %}

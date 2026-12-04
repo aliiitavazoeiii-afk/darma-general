@@ -7,9 +7,19 @@
 .sold-table-wrap{border-top:1px solid rgba(255,255,255,.08)}.sold-table{width:100%;table-layout:fixed;min-width:900px}.sold-table th{font-size:.74rem;color:#9fb0c4;font-weight:700;white-space:nowrap}.sold-table td{vertical-align:middle}.sold-table .model-col{width:28%}.sold-table .qty-col{width:23%}.sold-table .money-col{width:13%}.sold-table .profit-col{width:16%}.sold-table .action-col{width:7%}.sold-model-code{font-size:1rem;font-weight:900;letter-spacing:.02em}.sold-size-badge{display:inline-flex;margin-right:7px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.09);font-size:.72rem;color:#c7d5e5}.sold-colors{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}.sold-color-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:rgba(81,145,211,.10);border:1px solid rgba(117,171,226,.15);font-size:.72rem;color:#c8def4}.sold-color-chip.replacement{border-color:rgba(255,177,76,.38);background:rgba(255,153,51,.10)}.sold-color-note{display:block;margin-top:6px;color:#8295ab;font-size:.68rem}.sold-color-warning{display:block;margin-top:6px;color:#ff9c9c;font-size:.7rem;font-weight:700}.sale-price-form{display:flex;gap:6px;align-items:center}.sale-price-form input{min-width:0;width:130px}.sold-counts{margin-top:6px;color:#9fb0c4;font-size:.72rem}.sold-money-main{font-weight:800}.sold-money-sub{display:block;color:#879bb2;font-size:.69rem;margin-top:4px}.sold-profit-positive{color:#55d69b}.sold-profit-negative{color:#ff7d89}.sold-delete-btn{white-space:nowrap}.sold-empty{padding:26px;text-align:center;color:#8397ae;border-top:1px solid rgba(255,255,255,.08)}
 .sold-mobile-list{padding:0 12px 12px}.sold-mobile-card{border:1px solid rgba(255,255,255,.105);border-radius:15px;padding:13px;margin-bottom:9px;background:linear-gradient(135deg,rgba(18,43,72,.34),rgba(5,19,34,.20))}.sold-mobile-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.sold-mobile-profit{text-align:left}.sold-mobile-stats{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:11px}.sold-mobile-stat{padding:8px 9px;border-radius:10px;background:rgba(255,255,255,.032);border:1px solid rgba(255,255,255,.065)}.sold-mobile-stat span{display:block;color:#8da1b8;font-size:.67rem}.sold-mobile-actions{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.075)}.other-sales-card{margin-top:18px}
 @media(max-width:767.98px){.sold-browser-head{padding:14px 12px 6px}.sold-brand-grid{gap:8px}.sold-brand-card{padding:12px}.sold-size-panels{padding:9px 12px 13px}.sold-filter-state{padding:0 12px 10px}.sale-price-form input{width:100%;flex:1}.sold-brand-title{font-size:.96rem}.sold-brand-meta{font-size:.7rem}}
+/* V160 table: native cells, distinct columns, scroll on narrow screens. */
+.v160-sale-table{width:100%;min-width:1160px;direction:rtl;border-collapse:collapse;table-layout:auto}
+.v160-sale-table th,.v160-sale-table td{border:1px solid rgba(255,255,255,.16)!important;text-align:center;vertical-align:middle;white-space:nowrap;padding:11px 9px!important;display:table-cell!important}
+.v160-sale-table th{background:rgba(255,255,255,.055);font-size:.77rem}
+.v160-sale-table td{font-size:.83rem}
+.v160-sale-table tbody tr:nth-child(even){background:rgba(255,255,255,.035)}
+.v160-sale-table .v160-colors{white-space:normal;min-width:120px;max-width:225px;text-align:right}
+.v160-sale-table .v160-actions{white-space:nowrap}
+.v160-sale-table bdi{direction:ltr;unicode-bidi:isolate}
+.sold-table-wrap{overflow-x:auto;overscroll-behavior-inline:contain}
 </style>
 <div class="mb-3">{% include 'core/_daily_order_upload.html' %}</div>
-<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4"><div><div class="text-secondary">صورت فروش روزانه</div><h1 class="page-title mb-1 ltr">{{ jalali_date }}</h1><div class="text-secondary">قیمت هر مدل را همین‌جا اصلاح کن؛ حذف، موجودی و طلب دیجی همان ردیف را هم برمی‌گرداند.</div></div><div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-light" href="{% url 'sale_start' %}">تقویم فروش</a><form method="post" action="{% url 'daily_sale_day_delete' day.id %}" class="m-0">{% csrf_token %}<button class="btn btn-outline-danger" type="submit" onclick="return confirm('کل صورت این روز حذف شود؟ فروش‌های دیجی‌کالا و Dia Gallery و اثر موجودی آن‌ها به‌صورت تراکنشی برمی‌گردد. این عملیات خودکار قابل Undo نیست.')">حذف صورت روز</button></form><a class="btn btn-primary" href="{% url 'sale_brand' day.id %}">ویرایش / ادامه</a></div></div>
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4"><div><div class="text-secondary">صورت فروش روزانه</div><h1 class="page-title mb-1 ltr">{{ jalali_date }}</h1><div class="text-secondary">تعداد و قیمت فروش ارسالی را از دکمه ویرایش هر ردیف اصلاح کن؛ رنگ‌های مستقل جدا هستند.</div></div><div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-light" href="{% url 'sale_start' %}">تقویم فروش</a><form method="post" action="{% url 'daily_sale_day_delete' day.id %}" class="m-0">{% csrf_token %}<button class="btn btn-outline-danger" type="submit" onclick="return confirm('کل صورت این روز حذف شود؟ فروش‌های دیجی‌کالا و Dia Gallery و اثر موجودی آن‌ها به‌صورت تراکنشی برمی‌گردد. این عملیات خودکار قابل Undo نیست.')">حذف صورت روز</button></form><a class="btn btn-primary" href="{% url 'sale_brand' day.id %}">ویرایش / ادامه</a></div></div>
 
 <div class="row row-cards mb-4"><div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="subheader">فروش کل</div><div class="kpi money mt-2">{{ total.gross|groupnum }}</div></div></div></div><div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="subheader">سود فروش</div><div class="kpi money mt-2 {% if total.profit >= 0 %}text-success{% else %}text-danger{% endif %}">{{ total.profit|groupnum }}</div><small class="text-secondary">{{ total.margin|pct1 }}%</small></div></div></div><div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="subheader">هزینه دیجی‌کالا</div><div class="kpi money mt-2">{{ total.digikala_fee|groupnum }}</div></div></div></div><div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="subheader">کالای فروخته‌شده</div><div class="kpi num mt-2">{{ total.packs|groupnum }}</div><small class="text-secondary">{{ total.shorts|groupnum }} شورت</small></div></div></div></div>
 
@@ -40,52 +50,19 @@
   </div>
   <div id="sold-filter-state" class="sold-filter-state"></div>
 
-  <div class="d-none d-md-block table-responsive sold-table-wrap">
-    <table class="table table-vcenter card-table sold-table mb-0">
-      <colgroup><col class="model-col"><col class="qty-col"><col class="money-col"><col class="money-col"><col class="profit-col"><col class="action-col"></colgroup>
-      <thead><tr><th>مدل / رنگ شورت‌ها</th><th>قیمت / تعداد</th><th>فروش</th><th>دیجی</th><th>سود</th><th></th></tr></thead>
-      <tbody>
-      {% for row in primary_detail_rows %}
-        <tr class="sold-filter-row" data-brand="{{ row.brand_name }}" data-size="{{ row.size_name }}">
-          <td>
-            <div><span class="sold-model-code code-cell">{{ row.code }}</span><span class="sold-size-badge">{{ row.size_name }}</span></div>
-            <div class="sold-colors">
-              {% for color in row.colors %}<span class="sold-color-chip{% if color.replacement_qty %} replacement{% endif %}">{{ color.name }} × {{ color.qty|groupnum }}{% if color.replacement_qty %} ↺{% endif %}</span>{% empty %}<span class="sold-color-chip">رنگ ثبت نشده</span>{% endfor %}
-            </div>
-            {% if row.color_source == 'composition' %}<span class="sold-color-note">Allocation تاریخی ندارد؛ این‌ها ترکیب ثبت‌شده مدل هستند.</span>{% endif %}
-            {% if row.color_mismatch %}<span class="sold-color-warning">هشدار: جمع رنگ‌ها {{ row.color_total|groupnum }} است ولی فروش {{ row.shorts|groupnum }} شورت ثبت شده.</span>{% endif %}
-          </td>
-          <td>
-            <form method="post" action="{% url 'daily_sale_price_update' row.line.id %}" class="sale-price-form">{% csrf_token %}<input class="form-control form-control-sm money-input" name="sale_price" value="{{ row.line.sale_price }}" inputmode="numeric"><button class="btn btn-sm btn-outline-light">ذخیره</button></form>
-            <div class="sold-counts">{{ row.packs|groupnum }} کالا · <strong>{{ row.shorts|groupnum }} شورت</strong></div>
-          </td>
-          <td><span class="money sold-money-main">{{ row.gross|groupnum }}</span></td>
-          <td><span class="money sold-money-main">{{ row.digikala_fee|groupnum }}</span></td>
-          <td><span class="money sold-money-main {% if row.profit >= 0 %}sold-profit-positive{% else %}sold-profit-negative{% endif %}">{{ row.profit|groupnum }}</span><span class="sold-money-sub">بهای کالا {{ row.cogs|groupnum }} · حاشیه {{ row.margin|pct1 }}%</span></td>
-          <td><form method="post" action="{% url 'daily_sale_line_delete' row.line.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger sold-delete-btn" onclick="return confirm('این مدل از صورت روزانه حذف شود و موجودی آن برگردد؟')">حذف</button></form></td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-
-  <div class="d-md-none sold-mobile-list">
-    {% for row in primary_detail_rows %}
-    <div class="sold-mobile-card sold-filter-row" data-brand="{{ row.brand_name }}" data-size="{{ row.size_name }}">
-      <div class="sold-mobile-top"><div><div><span class="sold-model-code code-cell">{{ row.code }}</span><span class="sold-size-badge">{{ row.size_name }}</span></div><div class="sold-colors">{% for color in row.colors %}<span class="sold-color-chip{% if color.replacement_qty %} replacement{% endif %}">{{ color.name }} × {{ color.qty|groupnum }}{% if color.replacement_qty %} ↺{% endif %}</span>{% empty %}<span class="sold-color-chip">رنگ ثبت نشده</span>{% endfor %}</div>{% if row.color_source == 'composition' %}<span class="sold-color-note">ترکیب ثبت‌شده مدل</span>{% endif %}{% if row.color_mismatch %}<span class="sold-color-warning">جمع رنگ‌ها با تعداد شورت برابر نیست.</span>{% endif %}</div><div class="sold-mobile-profit"><strong class="money {% if row.profit >= 0 %}sold-profit-positive{% else %}sold-profit-negative{% endif %}">{{ row.profit|groupnum }}</strong><div class="sold-money-sub">سود</div></div></div>
-      <div class="sold-mobile-stats"><div class="sold-mobile-stat"><span>تعداد</span><strong>{{ row.packs|groupnum }} کالا · {{ row.shorts|groupnum }} شورت</strong></div><div class="sold-mobile-stat"><span>فروش</span><strong class="money">{{ row.gross|groupnum }}</strong></div><div class="sold-mobile-stat"><span>دیجی</span><strong class="money">{{ row.digikala_fee|groupnum }}</strong></div><div class="sold-mobile-stat"><span>بهای کالا</span><strong class="money">{{ row.cogs|groupnum }}</strong></div></div>
-      <div class="sold-mobile-actions"><form method="post" action="{% url 'daily_sale_price_update' row.line.id %}" class="sale-price-form mb-2">{% csrf_token %}<input class="form-control form-control-sm money-input" name="sale_price" value="{{ row.line.sale_price }}" inputmode="numeric"><button class="btn btn-sm btn-outline-light">اصلاح قیمت</button></form><form method="post" action="{% url 'daily_sale_line_delete' row.line.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger w-100" onclick="return confirm('این مدل حذف شود و موجودی آن برگردد؟')">حذف این مدل</button></form></div>
-    </div>
-    {% endfor %}
-  </div>
+<div class="table-responsive sold-table-wrap" role="region" aria-label="ریز فروش" tabindex="0">
+<table class="table table-bordered table-vcenter v160-sale-table mb-0"><thead><tr><th>کد</th><th>سایز</th><th>رنگ / ترکیب</th><th>تعداد کالا</th><th>قیمت واحد</th><th>فروش کل</th><th>هزینه دیجی‌کالا</th><th>بهای تمام‌شده</th><th>سود</th><th>درصد سود</th><th>عملیات</th></tr></thead><tbody>
+{% for row in primary_detail_rows %}
+{% include 'core/_daily_sale_row_v160.html' %}
+{% endfor %}</tbody></table></div>
   <div id="sold-filter-empty" class="sold-empty d-none">در این برند/سایز مدلی فروخته نشده.</div>
 </div>
 
-{% if other_detail_rows %}
-<div class="card other-sales-card"><div class="card-header"><div><h3 class="card-title">فروش‌های دستی / سایر</h3><div class="text-secondary small">این بخش جداست تا فیلتر دارما و تکوین روی فروش‌های دستی اثر نگذارد.</div></div></div><div class="card-body">
-{% for row in other_detail_rows %}<div class="mobile-summary-card"><div class="d-flex flex-wrap justify-content-between gap-2"><div><strong class="code-cell">{{ row.brand_name }} · {{ row.code }} · {{ row.size_name }}</strong><div class="sold-colors">{% for color in row.colors %}<span class="sold-color-chip">{{ color.name }} × {{ color.qty|groupnum }}</span>{% empty %}<span class="sold-color-chip">رنگ ثبت نشده</span>{% endfor %}</div></div><div class="text-end"><strong class="money {% if row.profit >= 0 %}text-success{% else %}text-danger{% endif %}">{{ row.profit|groupnum }}</strong><div class="text-secondary small">{{ row.packs|groupnum }} کالا · {{ row.shorts|groupnum }} شورت</div></div></div><div class="mobile-metric-grid mt-2"><div class="mobile-metric"><span>فروش</span><strong class="money">{{ row.gross|groupnum }}</strong></div><div class="mobile-metric"><span>دیجی</span><strong class="money">{{ row.digikala_fee|groupnum }}</strong></div></div><div class="mt-2 d-flex gap-2 flex-wrap"><form method="post" action="{% url 'daily_sale_price_update' row.line.id %}" class="sale-price-form">{% csrf_token %}<input class="form-control form-control-sm money-input" name="sale_price" value="{{ row.line.sale_price }}" inputmode="numeric"><button class="btn btn-sm btn-outline-light">ذخیره قیمت</button></form><form method="post" action="{% url 'daily_sale_line_delete' row.line.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" onclick="return confirm('این مدل حذف شود و موجودی آن برگردد؟')">حذف</button></form></div></div>{% endfor %}
-</div></div>
-{% endif %}
+{% if other_detail_rows %}<div class="card other-sales-card"><div class="card-header"><h3 class="card-title">فروش‌های دستی / سایر</h3></div><div class="table-responsive sold-table-wrap" role="region" aria-label="فروش‌های دیگر" tabindex="0">
+<table class="table table-bordered table-vcenter v160-sale-table mb-0"><thead><tr><th>کد</th><th>سایز</th><th>رنگ / ترکیب</th><th>تعداد کالا</th><th>قیمت واحد</th><th>فروش کل</th><th>هزینه دیجی‌کالا</th><th>بهای تمام‌شده</th><th>سود</th><th>درصد سود</th><th>عملیات</th></tr></thead><tbody>
+{% for row in other_detail_rows %}
+{% include 'core/_daily_sale_row_v160.html' %}
+{% endfor %}</tbody></table></div></div>{% endif %}
 
 <script>
 (function(){

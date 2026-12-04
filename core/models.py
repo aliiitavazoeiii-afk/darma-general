@@ -96,10 +96,15 @@ class SaleLine(models.Model):
     quantity = models.PositiveIntegerField(default=0)
     inventory_applied_quantity = models.PositiveIntegerField(default=0)
     sale_price = models.PositiveBigIntegerField(default=0)
+    report_edit_data = models.JSONField(default=dict, blank=True)
     class Meta:
         constraints = [models.UniqueConstraint(fields=["day", "product_size"], name="uniq_day_product_size")]
     @property
-    def gross_sales(self): return self.quantity * self.sale_price
+    def gross_sales(self):
+        colors = (self.report_edit_data or {}).get("colors")
+        if colors and self.quantity:
+            return sum(int(v["quantity"]) * int(v["price"]) for v in colors.values())
+        return self.quantity * self.sale_price
     @property
     def shorts_count(self): return self.quantity * self.product_size.product.pack_qty
 

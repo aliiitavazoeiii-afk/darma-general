@@ -12,6 +12,7 @@ from . import (
     catalog_v5,
     daily_order_views_v60,
     daily_report_actions_v21,
+    daily_sale_edit_v160,
     daily_report_v8,
     daily_views,
     dia_gallery_v45,
@@ -88,6 +89,7 @@ urlpatterns = [
     path("sales/<int:day_id>/<int:brand_id>/<int:size_id>/", sale_entry_v60.sale_size, name="sale_size"),
     path("sales/save/", sale_entry_v60.sale_line_save, name="sale_line_save"),
     path("sales/shortage/<int:shortage_id>/resolve/", excel_sales.shortage_resolve, name="shortage_resolve"),
+    path("sales/report-line/<int:line_id>/color/<int:color_id>/edit/", daily_sale_edit_v160.edit, name="daily_sale_edit_v160"),
     path("sales/report-line/<int:line_id>/price/", daily_report_actions_v21.sale_price_update, name="daily_sale_price_update"),
     path("sales/report-line/<int:line_id>/delete/", daily_report_actions_v21.sale_line_delete, name="daily_sale_line_delete"),
 

@@ -24,7 +24,7 @@ def _int(value, default=0):
 @require_POST
 @transaction.atomic
 def sale_line_save(request):
-    day = get_object_or_404(SaleDay, id=request.POST.get("day_id"))
+    day = get_object_or_404(SaleDay.objects.select_for_update(), id=request.POST.get("day_id"))
     ps = get_object_or_404(
         ProductSize.objects.select_related("product__brand", "size"),
         id=request.POST.get("product_size_id"),
@@ -41,6 +41,9 @@ def sale_line_save(request):
         product_size=ps,
         defaults={"quantity": 0, "sale_price": price},
     )
+    from .daily_sale_edit_v160 import variable
+    if line.report_edit_data or variable(line):
+        return HttpResponse("این مدل را از صورت فروش تفکیکی ویرایش کن؛ ثبت تجمیعی ممکن است رنگ‌ها را خراب کند.",status=409)
     line.quantity = qty
     line.sale_price = price
     line.save(update_fields=["quantity", "sale_price"])
@@ -72,6 +75,9 @@ def shortage_resolve(request, shortage_id):
         SaleShortage.objects.select_for_update().select_related("sale_line__product_size__product__brand", "sale_line__product_size__size"),
         id=shortage_id,
     )
+    from .daily_sale_edit_v160 import variable
+    if shortage.sale_line.report_edit_data or variable(shortage.sale_line):
+        return HttpResponse("برای این فروش اصلاح رنگ از صورت فروش تفکیکی انجام می‌شود.",status=409)
     choice = request.POST.get("target_color")
     keep_negative = choice == "none"
     target = None
