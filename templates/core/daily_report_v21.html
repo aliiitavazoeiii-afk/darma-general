@@ -1,6 +1,5 @@
 {% extends 'base.html' %}{% load jalali %}
-{% block title %}صورت فروش {{ jalali_date }} | DARMA{% include 'core/_daily_inline_script_v161.html' %}
-{% endblock %}
+{% block title %}صورت فروش {{ jalali_date }} | DARMA{% endblock %}
 {% block content %}{% include 'core/_mobile_shell.html' %}
 <style>
 .mobile-summary-card{border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.035);padding:13px;margin-bottom:10px}.mobile-metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mobile-metric{padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07)}.mobile-metric span{display:block;color:#9fb0c4;font-size:.68rem}.brand-summary-table{min-width:940px;direction:rtl}.brand-summary-table th,.brand-summary-table td{text-align:center!important;white-space:nowrap}.brand-summary-table th:first-child,.brand-summary-table td:first-child{text-align:right!important}
@@ -126,4 +125,8 @@
   if(chosen)chosen.click();
 })();
 </script>
+{% endblock %}
+{% block scripts %}
+{{ block.super }}
+{% include 'core/_daily_inline_script_v161.html' %}
 {% endblock %}
