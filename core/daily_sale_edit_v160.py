@@ -331,9 +331,12 @@ def update(line_id, color_id, quantity, price, expected=None, *, manual=None, re
 
 @login_required
 @require_http_methods(["GET","POST"])
+@transaction.atomic
 def edit(request,line_id,color_id):
     inline=request.headers.get("X-Requested-With")=="XMLHttpRequest"
-    line=get_object_or_404(SaleLine.objects.select_related("day","product_size__product__brand",
+    seed=get_object_or_404(SaleLine.objects.only("day_id"),pk=line_id,quantity__gt=0)
+    SaleDay.objects.select_for_update().get(pk=seed.day_id)
+    line=get_object_or_404(SaleLine.objects.select_for_update().select_related("day","product_size__product__brand",
                     "product_size__size"),pk=line_id,quantity__gt=0)
     def fail(exc):
         if inline:

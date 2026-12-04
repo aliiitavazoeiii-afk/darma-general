@@ -216,7 +216,9 @@ def _audit(start, end, limit=30):
         else:
             expected_claim = (price - effective_fee) * qty
         entries = ledger_by_ref.get(f"sale:{line.pk}:digikala", [])
-        if len(entries) != 1 or int(entries[0]) != expected_claim:
+        manual_values = bool((line.report_edit_data or {}).get("manual"))
+        valid_zero = manual_values and expected_claim == 0 and not entries
+        if not valid_zero and (len(entries) != 1 or int(entries[0]) != expected_claim):
             ledger_gap += 1
             current = sum(int(val) for val in entries)
             issues.append({"level": "danger", "title": "اختلاف سند طلب دیجی‌کالا", "detail": f"{code} · {format_jalali(line.day.date)} · ثبت: {current:,}", "amount": expected_claim - current})

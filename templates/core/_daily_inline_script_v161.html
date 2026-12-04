@@ -6,6 +6,7 @@
   const manualFields=fields.slice(2);
   const csrf=document.querySelector('#v161-csrf input[name=csrfmiddlewaretoken]').value;
   const states=new WeakMap();
+  let activeRow=null;
   const scrollKey='v161-scroll:'+location.pathname;
   try {
     const saved=JSON.parse(sessionStorage.getItem(scrollKey)||'null');
@@ -17,7 +18,7 @@
   function status(row,text){row.querySelector('.v161-status').textContent=text||'';}
   function busy(row,on){row.querySelectorAll('button[data-inline-action]').forEach(b=>b.disabled=on);}
   async function json(url,options){
-    const response=await fetch(url,{credentials:'same-origin',...options,
+    const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,
       headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json',...(options?.headers||{})}});
     if(response.redirected)throw Error('نشست کاربری منقضی شده؛ صفحه را تازه کن.');
     let body;
@@ -27,6 +28,8 @@
   }
   async function open(row){
     if(states.has(row))return states.get(row);
+    if(activeRow&&activeRow!==row)throw Error('ابتدا ردیف در حال ویرایش را ذخیره یا لغو کن.');
+    activeRow=row;
     busy(row,true);status(row,'در حال دریافت اطلاعات…');
     try{
       const data=await json(row.dataset.editUrl);
@@ -48,7 +51,7 @@
         input.addEventListener('input',()=>{
           state.dirty.add(field);
           input.classList.add('v161-dirty');
-          status(row,'فیلدهای مالی که تغییر ندهی، خودکار محاسبه می‌شوند.');
+          status(row,'مبالغ جدید پس از ذخیره محاسبه می‌شوند؛ مقدار دستی را با پاک کردن آن می‌توان خودکار کرد.');
         });
         td.replaceChildren(input);
       }
@@ -57,12 +60,13 @@
       row.querySelector('.v161-editor-actions').classList.remove('d-none');
       status(row,'مقادیر مالی قابل تغییر هستند؛ خالی = خودکار.');
       return state;
-    }finally{busy(row,false);}
+    }catch(error){activeRow=null;states.delete(row);throw error;}
+    finally{busy(row,false);}
   }
   function cancel(row){
     const state=states.get(row);if(!state)return;
     for(const field of fields)row.querySelector('td[data-field="'+field+'"]').innerHTML=state.html[field];
-    states.delete(row);row.classList.remove('v161-editing');
+    states.delete(row);activeRow=null;row.classList.remove('v161-editing');
     row.querySelector('.v161-buttons').classList.remove('d-none');
     row.querySelector('.v161-editor-actions').classList.add('d-none');status(row,'');
   }
