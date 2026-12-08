@@ -145,10 +145,10 @@
 .t162-page .t142-order-numbers{font-variant-numeric:tabular-nums}
 @container (max-width:900px){
  .t162-page .t142-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
- .t162-page .t142-picker{grid-template-columns:repeat(4,minmax(0,1fr))}
- .t162-page .t142-picker .t142-searchbox{grid-column:span 2}
- .t162-page .t142-picker .t150-price-field{grid-column:span 2}
- .t162-page .t142-picker .btn{grid-column:span 1}
+}
+@container (max-width:760px){
+ .t162-page .t142-picker{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .t162-page .t142-picker .btn{grid-column:1/-1}
 }
 @container (max-width:570px){
  .t162-page .t142-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -57,6 +57,8 @@ class TapsiCalendarV162Tests(TestCase):
             "tapsi_portal_v142.js":("core/static/core/tapsi_portal_v142.js","application/javascript"),
         }
         seen=[]
+        current_payload=self.client.get(picker_url,{"value":format_jalali(self.other.date),"scope":"tapsi"}).json()
+        previous_payload=self.client.get(picker_url,{"value":format_jalali(self.previous.date),"scope":"tapsi"}).json()
         with sync_playwright() as pw:
             chrome=shutil.which("google-chrome") or shutil.which("chromium")
             browser=pw.chromium.launch(headless=True,executable_path=chrome or None,args=["--no-sandbox"])
@@ -68,7 +70,8 @@ class TapsiCalendarV162Tests(TestCase):
                 elif parsed.netloc=="darma.test" and parsed.path==picker_url:
                     params={k:v[0] for k,v in parse_qs(parsed.query).items()}
                     seen.append(params)
-                    route.fulfill(status=200,json=self.client.get(picker_url,params).json())
+                    payload=previous_payload if params.get("jm")==str(previous_payload["jm"]) else current_payload
+                    route.fulfill(status=200,json=payload)
                 elif parsed.netloc=="darma.test" and parsed.path.split("/")[-1] in assets:
                     path,kind=assets[parsed.path.split("/")[-1]]
                     route.fulfill(status=200,content_type=kind,body=Path(path).read_text())
@@ -85,7 +88,12 @@ class TapsiCalendarV162Tests(TestCase):
             self.assertIn("2",green.inner_text())
             self.assertEqual(seen[-1]["scope"],"tapsi")
             self.assertEqual(page.locator('.jp-day.has-orders[data-value="'+format_jalali(self.other.date)+'"]').count(),0)
-            page.locator(".jp-close").click()
+            page.locator('.jp-nav').first.click()
+            page.locator('.jp-day.has-orders[data-value="'+format_jalali(self.previous.date)+'"]').wait_for()
+            page.locator('.jp-nav').last.click()
+            green.wait_for()
+            green.click()
+            self.assertEqual(page.locator("#t142-date-picker").input_value(),format_jalali(self.day.date))
             controls=["#t142-query","#t142-size","#t150-price","#t142-qty","#t142-add"]
             rects=[page.locator(selector).bounding_box() for selector in controls]
             self.assertLess(max(rect["y"] for rect in rects)-min(rect["y"] for rect in rects),2,rects)
