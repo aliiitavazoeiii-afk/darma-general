@@ -30,6 +30,20 @@ def jalali_picker(request):
         jy, jm = today_j.year, today_j.month
 
     data = jalali_month_data(jy, jm)
+    # Opt-in: use actual Tapsi orders, never a shared SaleDay alone.
+    if request.GET.get("scope") == "tapsi":
+        from django.db.models import Count
+        from .models import TapsiOrder
+        counts = dict(TapsiOrder.objects.filter(
+            day__date__gte=data["first_g"], day__date__lt=data["next_g"],
+        ).order_by().values("day__date").annotate(n=Count("pk")).values_list("day__date","n"))
+        for week in data["weeks"]:
+            for cell in week:
+                if cell:
+                    day = jdatetime.date(data["jy"], data["jm"], cell["day"]).togregorian()
+                    cell["order_count"] = counts.get(day, 0)
+                    cell["has_orders"] = bool(cell["order_count"])
+        data["scope"] = "tapsi"
     data.pop("first_g", None)
     data.pop("next_g", None)
     return JsonResponse(data, json_dumps_params={"ensure_ascii": False})

@@ -116,3 +116,47 @@
 .t150-price-field input:disabled{opacity:.58}
 @media(max-width:1150px){.t142-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.t142-searchbox{grid-column:1/-1}.t142-picker .btn{grid-column:2}}
 @media(max-width:650px){.t142-picker{grid-template-columns:1fr 1fr}.t150-price-field{grid-column:1/-1}.t142-picker .btn{grid-column:2}}
+
+
+/* V162: Tapsi daily page only. All controls share a single baseline on
+   desktop; helper text lives below the grid and cannot move one field. */
+.t162-page{max-width:1440px;gap:18px}
+.t162-page .t142-header{padding:10px 0 4px;align-items:center}
+.t162-page .t142-datebox{padding:14px 16px;border:1px solid rgba(255,255,255,.12);border-radius:13px;background:rgba(255,255,255,.028)}
+.t162-page .t142-date-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.t162-page .t142-date-count{font-size:.72rem;color:#82e6ad}
+.t162-page .t162-calendar-hint{font-size:.69rem;color:#a3b8c8}
+.t162-page .t142-panel>.card-body{container-type:inline-size}
+.t162-page .t142-kpis{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.t162-page .t142-kpi{padding:12px}
+.t162-page .t142-kpi>strong{font-variant-numeric:tabular-nums;font-size:1.04rem}
+.t162-page .t142-picker{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.35fr) minmax(0,.65fr) max-content;gap:12px;align-items:end}
+.t162-page .t142-picker>div{grid-column:auto;min-width:0;display:grid;grid-template-rows:auto 44px}
+.t162-page .t142-picker>div>label{margin:0 0 7px;line-height:1.5}
+.t162-page .t142-picker .form-control,.t162-page .t142-picker .form-select,.t162-page .t142-picker .btn{width:100%;height:44px;min-height:44px!important;margin:0;box-sizing:border-box}
+.t162-page .t142-picker .btn{grid-column:auto;align-self:end}
+.t162-page .t162-selection-info{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:10px 0 16px;min-height:25px}
+.t162-page .t142-selected{margin:0;min-height:0}
+.t162-page .t150-price-note{color:#a7bacb;font-size:.72rem;line-height:1.6}
+.t162-page .t142-preview{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:transparent;border:none}
+.t162-page .t142-preview>div{border:1px solid rgba(255,255,255,.10);border-radius:10px;background:rgba(255,255,255,.028)}
+.t162-page .t142-preview>div:last-child{border-color:rgba(83,217,151,.28);background:rgba(83,217,151,.055)}
+.t162-page .t142-basket-head{background:rgba(255,255,255,.035)}
+.t162-page .t142-order-numbers{font-variant-numeric:tabular-nums}
+@container (max-width:900px){
+ .t162-page .t142-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .t162-page .t142-picker{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .t162-page .t142-picker .t142-searchbox{grid-column:span 2}
+ .t162-page .t142-picker .t150-price-field{grid-column:span 2}
+ .t162-page .t142-picker .btn{grid-column:span 1}
+}
+@container (max-width:570px){
+ .t162-page .t142-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .t162-page .t142-picker{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .t162-page .t142-picker .t142-searchbox{grid-column:1/-1}
+ .t162-page .t142-picker .t150-price-field{grid-column:auto}
+ .t162-page .t142-picker .btn{grid-column:1/-1}
+ .t162-page .t142-preview{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .t162-page .t142-preview>div{display:block;padding:10px}
+ .t162-page .t142-preview strong{margin-top:5px;font-size:.9rem}
+}

@@ -34,6 +34,12 @@
       .jp-modal{width:min(420px,100%);background:linear-gradient(135deg,rgba(18,43,72,.78),rgba(5,19,34,.72));border:1px solid rgba(255,255,255,.18);box-shadow:0 28px 80px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(28px) saturate(140%);border-radius:18px;color:#f7f9fc;padding:16px;direction:rtl}
       .jp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.jp-title{font-weight:900;font-size:1.08rem}.jp-nav{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;border-radius:10px;padding:8px 12px;cursor:pointer}.jp-nav:hover{border-color:#fb6514;background:rgba(251,101,20,.12)}
       .jp-week,.jp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.jp-week{margin-bottom:6px}.jp-week span{font-size:.72rem;color:#9fb0c4;text-align:center;padding:5px 0}.jp-day{min-height:48px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035);color:#eef4fa;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:.15s}.jp-day:hover{border-color:#fb6514;background:rgba(251,101,20,.10);transform:translateY(-1px)}.jp-day.today{box-shadow:inset 0 0 0 2px #fb6514}.jp-day.holiday{color:#ff746a;border-color:rgba(240,68,56,.24);background:rgba(240,68,56,.055)}.jp-day small{font-size:.52rem;line-height:1.1;max-width:45px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jp-empty{min-height:48px}.jp-close{margin-top:12px;width:100%;border:0;background:rgba(255,255,255,.055);color:#cbd7e3;border-radius:10px;padding:9px;cursor:pointer}.jp-close:hover{background:rgba(255,255,255,.09)}
+      .jp-day.has-orders{position:relative;background:rgba(18,183,106,.18);border-color:#32cb84;color:#b8f8d5}
+      .jp-day.has-orders:hover{background:rgba(18,183,106,.28);border-color:#66e8a4}
+      .jp-day.has-orders.today{box-shadow:inset 0 0 0 2px #f79009}
+      .jp-day.has-orders .jp-order-count{color:#b8f8d5;font-size:.57rem;max-width:none;white-space:nowrap}
+      .jp-order-legend{display:flex;align-items:center;gap:7px;margin:10px 0 0;color:#a8c8b7;font-size:.72rem}
+      .jp-order-legend:before{content:'';height:9px;width:9px;display:inline-block;background:#32cb84;border-radius:50%}
     `;
     document.head.appendChild(style);
   }
@@ -58,9 +64,12 @@
     if(activeInput.value) q.set('value',activeInput.value);
     if(params.jy) q.set('jy',params.jy);
     if(params.jm) q.set('jm',params.jm);
-    const res=await fetch('/calendar/picker/?'+q.toString(),{headers:{'X-Requested-With':'XMLHttpRequest'}});
+    const input=activeInput;
+    if(input.dataset.calendarScope==='tapsi')q.set('scope','tapsi');
+    const res=await fetch('/calendar/picker/?'+q.toString(),{cache:'no-store',headers:{'X-Requested-With':'XMLHttpRequest'}});
     if(!res.ok) throw new Error('calendar');
-    render(await res.json());
+    const data=await res.json();
+    if(activeInput===input)render(data);
   }
 
   function render(data){
@@ -69,11 +78,12 @@
     html+='<div class="jp-week">'+data.weekdays.map(w=>`<span>${w}</span>`).join('')+'</div><div class="jp-grid">';
     data.weeks.flat().forEach(cell=>{
       if(!cell){html+='<div class="jp-empty"></div>';return;}
-      const cls=['jp-day',cell.is_today?'today':'',cell.is_holiday?'holiday':''].filter(Boolean).join(' ');
+      const cls=['jp-day',cell.is_today?'today':'',cell.is_holiday?'holiday':'',cell.has_orders?'has-orders':''].filter(Boolean).join(' ');
       const title=cell.holiday_name?` title="${String(cell.holiday_name).replace(/"/g,'&quot;')}"`:'';
-      html+=`<button type="button" class="${cls}" data-value="${cell.value}"${title}><strong>${cell.day}</strong>${cell.holiday_name?`<small>${cell.holiday_name}</small>`:''}</button>`;
+      html+=`<button type="button" class="${cls}" data-value="${cell.value}"${title}><strong>${cell.day}</strong>${cell.has_orders?`<small class="jp-order-count">${Number(cell.order_count)} سفارش</small>`:cell.holiday_name?`<small>${cell.holiday_name}</small>`:''}</button>`;
     });
     html+='</div>';
+    if(data.scope==='tapsi')html+='<div class="jp-order-legend">روزهای دارای سفارش تپسی‌شاپ</div>';
     body.innerHTML=html;
     body.querySelectorAll('.jp-nav').forEach(b=>b.addEventListener('click',()=>loadMonth({jy:b.dataset.y,jm:b.dataset.m})));
     body.querySelectorAll('.jp-day').forEach(b=>b.addEventListener('click',()=>{

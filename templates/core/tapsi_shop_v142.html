@@ -2,27 +2,28 @@
 {% block title %}تپسی‌شاپ | دارما{% endblock %}
 {% block content %}
 {% include 'core/_mobile_shell.html' %}
-<link rel="stylesheet" href="{% static 'core/tapsi_portal_v142.css' %}?v=150">
-<div class="t142-page">
+<link rel="stylesheet" href="{% static 'core/tapsi_portal_v142.css' %}?v=162">
+<div class="t142-page t162-page">
   <header class="t142-header">
     <div>
-      <div class="t142-eyebrow">فروش مستقل از صورت روزانه</div>
+      <div class="t142-eyebrow">کانال فروش مستقل</div>
       <h1 class="page-title mb-2">تپسی‌شاپ</h1>
-      <p class="t142-muted">ثبت سفارش روز و مشاهده مجموع هزینه تپسی و سود؛ مستقل از فروش روزانه.</p>
+      <p class="t142-muted">مدیریت سفارش‌ها، فروش و سود تپسی‌شاپ</p>
       <div class="t143-shortcuts"><a href="#t142-entry">ثبت سفارش</a><a href="{% url 'tapsi_calculator' %}">محاسبه‌گر قیمت</a><a href="{% url 'tapsi_monthly' %}">گزارش ماهانه</a></div>
     </div>
     <div class="t142-datebox">
-      <div class="t142-date-title">سفارش‌های <strong>{{ jalali_date }}</strong>{% if is_today %}<span class="t142-today">امروز</span>{% endif %}</div>
+      <div class="t142-date-title">سفارش‌های <strong>{{ jalali_date }}</strong>{% if is_today %}<span class="t142-today">امروز</span>{% endif %}{% if tapsi_summary.total.orders %}<span class="t162-date-count">{{ tapsi_summary.total.orders|groupnum }} سفارش</span>{% endif %}</div>
       <div class="t142-date-controls">
         <a class="btn btn-sm btn-outline-light" href="{% url 'tapsi_home' %}?date={{ prev_date }}">روز قبل</a>
         <form method="get" action="{% url 'tapsi_home' %}" class="t142-date-form">
           <label for="t142-date-picker" class="visually-hidden">انتخاب تاریخ سفارش‌ها</label>
-          <input id="t142-date-picker" class="form-control jalali-date" type="text" name="date" data-jalali-date value="{{ jalali_date }}" placeholder="۱۴۰۵/۰۸/۱۷" inputmode="none" required>
+          <input id="t142-date-picker" class="form-control jalali-date" type="text" name="date" data-jalali-date data-calendar-scope="tapsi" value="{{ jalali_date }}" placeholder="۱۴۰۵/۰۸/۱۷" inputmode="none" required>
           <button class="btn btn-sm btn-outline-light" type="submit">نمایش</button>
         </form>
         <a class="btn btn-sm btn-outline-light" href="{% url 'tapsi_home' %}?date={{ next_date }}">روز بعد</a>
         {% if not is_today %}<a class="btn btn-sm btn-primary" href="{% url 'tapsi_home' %}">امروز</a>{% endif %}
       </div>
+      <div class="t162-calendar-hint">روزهای دارای سفارش در تقویم سبز هستند.</div>
     </div>
   </header>
 
@@ -62,7 +63,6 @@
           <div class="t150-price-field">
             <label for="t150-price">قیمت فروش هر پک (تومان)</label>
             <input class="form-control money-input" id="t150-price" type="text" inputmode="numeric" placeholder="قیمت این سفارش" disabled>
-            <small id="t150-price-default" class="t150-price-note">ابتدا محصول و سایز را انتخاب کن.</small>
           </div>
           <div>
             <label for="t142-qty">تعداد پک</label>
@@ -70,7 +70,10 @@
           </div>
           <button type="button" class="btn btn-primary" id="t142-add" disabled>افزودن به سفارش</button>
         </div>
-        <div class="t142-selected" id="t142-selected" aria-live="polite">هنوز محصولی انتخاب نشده است.</div>
+        <div class="t162-selection-info">
+          <div class="t142-selected" id="t142-selected" aria-live="polite">هنوز محصولی انتخاب نشده است.</div>
+          <small id="t150-price-default" class="t150-price-note">ابتدا محصول و سایز را انتخاب کن.</small>
+        </div>
         <div class="t142-basket">
           <div class="t142-basket-head"><strong>اقلام این سفارش</strong><span id="t142-line-count">۰ قلم</span></div>
           <div id="t142-lines" class="t142-lines" aria-live="polite">

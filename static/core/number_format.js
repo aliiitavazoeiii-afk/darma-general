@@ -80,7 +80,7 @@
     window.__darmaJalaliPickerLoading = true;
     const script = document.createElement('script');
     script.id = 'darma-global-jalali-picker-v94';
-    script.src = '/static/core/jalali_picker.js?v=94';
+    script.src = '/static/core/jalali_picker.js?v=162';
     script.async = false;
     script.onload = () => { window.__darmaJalaliPickerLoading = false; };
     script.onerror = () => { window.__darmaJalaliPickerLoading = false; };
