@@ -192,7 +192,7 @@ class Command(BaseCommand):
         self.stdout.write("mass-06 = variable single-color pack10 from title; kalbasi -> pink")
         self.stdout.write("D-WP/WN/WK/WB/PN/KM = fixed two-color packs")
         self.stdout.write("KID-220 / BLK-01 / 1111 / s1 / mass-12 remain ignored")
-        self.stdout.write("BNR remains unmapped/fail-closed")
+        self.stdout.write("BNR uses normal exact active catalog matching")
         self.stdout.write("ROLLBACK INVENTORY TESTS = mass-06 -10 units; D-WP -1/-1")
         self.stdout.write("NO DIGIKALA WRITE PATH ADDED")
         self.stdout.write(self.style.SUCCESS("SPECIAL DARMA PRODUCTS V66 CHECK OK"))

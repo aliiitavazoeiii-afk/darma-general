@@ -60,7 +60,9 @@ SPECIAL_DARMA_PRODUCTS = {
 }
 
 IGNORED_DARMA_TITLE_MODELS = frozenset({"KID-220", "BLK-01", "1111", "s1", "mass-12"})
-UNMAPPED_DARMA_TITLE_MODELS = frozenset({"BNR"})
+# V163: BNR is now a user-defined catalog product; exact title resolution
+# is permitted only when an active, unambiguous product and size exist.
+UNMAPPED_DARMA_TITLE_MODELS = frozenset()
 
 
 def _color(name: str) -> Color:
