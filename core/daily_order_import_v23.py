@@ -12,6 +12,7 @@ from .cost_accounting_v14 import snapshot_sale_line
 from .final_services import sync_sale_inventory
 from .models import AccountEntry, ProductSize, SaleDay, SaleLine
 from .sale_price_v60 import sale_price_for
+from .stripe_color_price_v164 import applies as stripe_price_applies, automatic_only, set_color_prices
 from .variant_sale_v12 import (
     VARIANT_PRODUCT_CODE,
     assert_stock_invariant,
@@ -230,7 +231,7 @@ def apply_delivery_preview(day: SaleDay, preview: dict) -> dict:
     day = SaleDay.objects.select_for_update().get(pk=day.pk)
     if preview["errors"]:
         raise base.DailyOrderImportError("\n".join(preview["errors"]))
-    if SaleLine.objects.filter(day=day,product_size__product__brand__name__in=v12.IMPORT_BRANDS).exclude(report_edit_data={}).exists():
+    if any(not automatic_only(line) for line in SaleLine.objects.filter(day=day,product_size__product__brand__name__in=v12.IMPORT_BRANDS).exclude(report_edit_data={}).select_related("day","product_size__product__brand")):
         raise base.DailyOrderImportError("این صورت پس از ورود اکسل دستی اصلاح شده است؛ برای جلوگیری از ثبت مجدد کالای ارسال‌نشده، ورود مجدد متوقف شد. اصلاحات را از صورت فروش انجام بده.")
 
     quantity_by_key = defaultdict(int)
@@ -291,6 +292,9 @@ def apply_delivery_preview(day: SaleDay, preview: dict) -> dict:
 
         if int(line.quantity or 0) != qty or int(line.sale_price or 0) != price:
             changed_lines += 1
+        if automatic_only(line):
+            line.report_edit_data = {}
+            line.save(update_fields=["report_edit_data"])
         line.quantity = qty
         line.sale_price = price
         line.save(update_fields=["quantity", "sale_price"])
@@ -304,6 +308,8 @@ def apply_delivery_preview(day: SaleDay, preview: dict) -> dict:
 
         if qty > 0:
             snapshot_sale_line(line, ps, price)
+            if stripe_price_applies(line):
+                set_color_prices(line)
 
         AccountEntry.objects.filter(reference=f"sale:{line.id}:digikala").delete()
 
