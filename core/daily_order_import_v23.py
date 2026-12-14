@@ -309,6 +309,8 @@ def apply_delivery_preview(day: SaleDay, preview: dict) -> dict:
         if qty > 0:
             snapshot_sale_line(line, ps, price)
             if stripe_price_applies(line):
+                # sync_variant_inventory updates a separately locked ORM instance.
+                line.refresh_from_db()
                 set_color_prices(line)
 
         AccountEntry.objects.filter(reference=f"sale:{line.id}:digikala").delete()
