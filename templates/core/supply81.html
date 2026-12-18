@@ -9,6 +9,23 @@
 @media print{.s81 .controls,nav,aside,.s81 details{display:none}.s81 section{overflow:visible}.s81 td{white-space:normal}}
 </style>
 <main class="s81">
+<section><h4>فقط فردا · {{ tom_audit.covered }} بسته با ترکیب مشخص</h4>
+<p>این اعداد بخشی از جدول کل هستند. تاریخ‌های نامشخص و تعهدات امروز در این قسمت لحاظ نشده‌اند.</p>
+نیاز {{ tom_audit.units }} عدد · از خانه {{ tom_audit.take }} عدد · کسری {{ tom_audit.gap }} عدد
+<table><tr><th>سایز</th><th>رنگ</th><th>نیاز</th><th>از خانه</th><th>کسری</th></tr>
+{% for x in tom_audit.lines %}<tr {% if x.remaining %}class="zero"{% endif %}><td>{{ x.size }}</td><td>{{ x.color }}</td><td>{{ x.need }}</td><td>{{ x.transfer }}</td><td>{{ x.remaining }}</td></tr>{% endfor %}</table></section>
+<section>
+<h4>کنترل موجودی برای همه تعهدات باز</h4>
+<div class="stat"><span>پوشش محاسبه <b>{{ audit.covered }} از {{ snap.status.open_packs }} بسته</b></span>
+<span>نیاز <b>{{ audit.units }} عدد</b></span><span>برداشت احتمالی از خانه <b>{{ audit.take }} عدد</b></span>
+<span>کسری بعد از برداشت <b>{{ audit.gap }} عدد</b></span></div>
+<p>مبنای محاسبه همه تعهدات باز با ترکیب مشخص است، حتی موارد بدون تاریخ. مانده منفی به‌عنوان موجودی قابل استفاده حساب نشده. انتقال ثبت نمی‌شود. پیش از برداشت، اعداد خانه را با شمارش واقعی تطبیق دهید.</p>
+{% if white %}<strong>جایگزینی سفید برای ۴۰۰ در سایزهای انتخاب‌شده لحاظ شده است.</strong>{% endif %}
+{% if audit.unchecked %}<details><summary>تنوع‌های خارج از محاسبه · {{ audit.unchecked|length }}</summary>
+{% for r in audit.unchecked %}<div>{{ r.pk }} · {{ r.title }} · {{ r.total }} بسته</div>{% endfor %}</details>{% endif %}
+<table><tr><th>سایز</th><th>رنگ</th><th>نیاز</th><th>خورشید</th><th>خانه</th><th>از خانه</th><th>کسری نهایی</th></tr>
+{% for x in audit.lines %}<tr {% if x.remaining %}class="zero"{% endif %}><td>{{ x.size }}</td><td>{{ x.color }}</td><td>{{ x.need }}</td><td>{{ x.stock }}</td><td>{{ x.home }}</td><td>{{ x.transfer }}</td><td>{{ x.remaining }}</td></tr>{% endfor %}</table>
+</section>
 <section>فروش پنل در ۲۸ روز کامل گذشته · پنج مدل اول بر حسب پک
 <div class="stat">{% for name,n in top28 %}<span>{{ name }} <b>{{ n }}</b></span>{% endfor %}</div>
 کدهای پیشنهادی از روی مدل، تعداد و سایز استخراج شده‌اند. پیش از ذخیره آن‌ها را بررسی کنید.</section>
