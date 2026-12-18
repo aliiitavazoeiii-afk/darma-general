@@ -46,6 +46,13 @@
 <td>{% if r.editable %}<input dir="ltr" list="codes" name="dk_{{ r.pk }}" value="{{ r.label }}" placeholder="انتخاب کد">{% else %}{{ r.label|default:"—" }}{% endif %}</td></tr>{% endfor %}</tbody></table>
 </section>
 <section class="controls"><h4>۲ · پیش‌نمایش اولین محموله</h4>
+<label>مبنای تقاضای اولین محموله
+<select name="forecast">
+<option value="half" {% if mode == 'half' %}selected{% endif %}>برآورد پس از بلک‌فرایدی · نصف فروش اخیر</option>
+<option value="prior" {% if mode == 'prior' %}selected{% endif %}>۲۸ روز قبل از دوره اخیر</option>
+<option value="raw" {% if mode == 'raw' %}selected{% endif %}>فروش اخیر بدون تعدیل</option>
+</select></label>
+<p>دوره قبل {{ prior_days }} روز دارای فروش دارد. ضریب نصف برای همه سایزها یک فرض اولیه است. تعهدات باز کامل لحاظ می‌شوند. پس از خروج کمپین از بازه، گزینه بدون تعدیل را انتخاب کنید.</p>
 ظرفیت <select name="cap"><option>300</option><option {% if cap == 400 %}selected{% endif %}>400</option></select>
 ذخیره تا نوبت بعد <select name="gap">{% for n in '123' %}<option value="{{ n }}" {% if gap|stringformat:"s" == n %}selected{% endif %}>{{ n }} روز</option>{% endfor %}</select>
 <label><input type="checkbox" name="white" {% if white %}checked{% endif %}> ۴۰۰ در M، XL و XXL با سفید به‌جای طوسی</label>
@@ -59,6 +66,6 @@
 {% if not issues %}جمع پیشنهادی اضافه بر سفارش‌ها <b>{{ proposed }} پک</b>{% endif %}
 {% for k,v in deficits.items %}<div>کسری برای تعهد یا ذخیره {{ k.0 }} {{ k.1 }} — {{ v }} عدد</div>{% endfor %}
 <p>پیشنهاد در سطح سایز فیزیکی است. سهم برچسب‌های مختلف هنوز تعیین نشده است. ترکیب پک را قبل از اجرا کنترل کنید.</p>
-<table><tr><th>کد / سایز</th><th>فروش</th><th>باز</th><th>ذخیره شامل تعهد</th><th>انبارش اضافه</th><th>ملاحظات</th></tr>
-{% for p in products %}<tr><td>{{ p.label }}</td><td>{{ p.sold }}</td><td>{% if p.ids %}{{ p.open }}{% else %}—{% endif %}</td><td>{{ p.reserve|default_if_none:"—" }}</td><td><b>{{ p.plan|default_if_none:"—" }}</b></td><td>{% if p.top %}پرفروش · {% endif %}{% if p.changed %}جایگزین سفید · {% endif %}{% if not p.recipe %}ترکیب ناقص {% endif %}{% if p.hold %}بدون اتصال{% endif %}</td></tr>{% endfor %}</table></section>
+<table><tr><th>کد / سایز</th><th>فروش اخیر</th><th>دوره قبل</th><th>مبنای ۲۸ روز</th><th>باز</th><th>ذخیره شامل تعهد</th><th>انبارش اضافه</th><th>ملاحظات</th></tr>
+{% for p in products %}<tr><td>{{ p.label }}</td><td>{{ p.raw }}</td><td>{{ p.prior }}</td><td>{{ p.sold }}</td><td>{% if p.ids %}{{ p.open }}{% else %}—{% endif %}</td><td>{{ p.reserve|default_if_none:"—" }}</td><td><b>{{ p.plan|default_if_none:"—" }}</b></td><td>{% if p.top %}پرفروش · {% endif %}{% if p.changed %}جایگزین سفید · {% endif %}{% if not p.recipe %}ترکیب ناقص {% endif %}{% if p.hold %}بدون اتصال{% endif %}</td></tr>{% endfor %}</table></section>
 </main>{% endblock %}
