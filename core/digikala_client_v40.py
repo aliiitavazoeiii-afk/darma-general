@@ -63,12 +63,28 @@ def _decode_json(raw):
         return {"message": raw.decode("utf-8", errors="replace")[:500]}
 
 
+def _user_agent():
+    path = SECRET_DIR / "seller_code.txt"
+    code = os.environ.get("DIGIKALA_SELLER_CODE", "").strip()
+    if not code and path.exists():
+        code = _read_secret(path)
+    if not code:
+        return "DARMA-General-Digikala-V40/1.0"
+    if len(code) > 80 or not code.isascii() or not all(c.isalnum() or c in "_-" for c in code):
+        raise DigikalaAPIError("کد فروشنده معتبر نیست")
+    return "DigikalaTrustedBot/SelfToken/" + code
+
+
+def _agent_error(response):
+    return isinstance(response, dict) and "invalid user-agent" in str(response.get("message", "")).lower()
+
+
 def _request_once(method, path, *, token=None, payload=None, timeout=5):
     url = f"{BASE_URL}{path}"
     headers = {
         "Accept": "application/json",
         "Content-Type": "application/json",
-        "User-Agent": "DARMA-General-Digikala-V40/1.0",
+        "User-Agent": _user_agent(),
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -137,7 +153,7 @@ def _refresh_access_token(failed_token=None):
 def get_json(path, *, timeout=5):
     token = _read_secret(ACCESS_TOKEN_FILE)
     status, response = _request_once("GET", path, token=token, timeout=timeout)
-    if status == 401:
+    if status == 401 and not _agent_error(response):
         token = _refresh_access_token(failed_token=token)
         status, response = _request_once("GET", path, token=token, timeout=timeout)
 
@@ -173,7 +189,7 @@ def put_json(path, payload, *, timeout=10):
         payload=payload,
         timeout=timeout,
     )
-    if status == 401:
+    if status == 401 and not _agent_error(response):
         token = _refresh_access_token(failed_token=token)
         status, response = _request_once(
             "PUT",
