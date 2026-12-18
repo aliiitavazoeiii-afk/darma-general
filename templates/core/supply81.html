@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}تأمین و بسته‌بندی دارما{% endblock %}
+{% block content %}
+<style>
+.s81{direction:rtl;line-height:1.9}.s81 section{padding:1rem;margin:1rem 0;border:1px solid #8885;border-radius:16px;overflow:auto}
+.s81 table{width:100%;font-size:.92rem}.s81 td,.s81 th{padding:.55rem;border-bottom:1px solid #8884;white-space:nowrap}
+.s81 th{font-weight:bold}.s81 input,.s81 select{padding:.3rem;border:1px solid #8887;border-radius:7px}
+.s81 .stat{display:flex;flex-wrap:wrap;gap:1.5rem}.s81 b{color:#168b79}.s81 .zero{background:#ff99451c}
+@media print{.s81 .controls,nav,aside,.s81 details{display:none}.s81 section{overflow:visible}.s81 td{white-space:normal}}
+</style>
+<main class="s81">
+<a href="/digikala/">مرکز دیجی‌کالا</a>
+<h2>تأمین و بسته‌بندی دارما</h2>
+<form method="post" class="controls">{% csrf_token %}<button class="btn btn-primary" name="sync" value="1">دریافت تازه از دیجی‌کالا</button></form>
+{% if sync %}درخواست دریافت ثبت شد. حدود یک دقیقه بعد <a href="/digikala/supply/">زمان آخرین دریافت را بررسی کنید</a>.{% endif %}
+{% if snap %}
+<div class="stat"><span>آخرین دریافت <b dir="ltr">{{ snap.at|slice:":16" }}</b></span>
+<span>تعهد باز <b>{{ snap.status.open_packs }}</b></span><span>تنوع <b>{{ rows|length }}</b></span>
+<span>روز دارای فروش <b>{{ days }} از ۲۸</b></span></div>
+{% else %}هنوز گزارشی دریافت نشده است. دستور supply81 را روی سرور اجرا کنید.{% endif %}
+<details><summary>سلامت اتصال و ساختار پاسخ‌ها</summary><pre dir="ltr">{{ snap.status }}
+{{ probe }}</pre></details>
+<form method="post">{% csrf_token %}<input type="hidden" name="at" value="{{ snap.at }}">
+<section>
+<h4>۱ · تعهدات باز به تفکیک برچسب</h4>
+<p>ستون «باز» شامل کل روزهاست. تا امروز شامل معوق است. خط تیره یعنی داده نامشخص. موجودی آزاد برآورد پنل است. پیش از بسته‌بندی با محموله‌های ثبت‌شده تطبیق دهید.</p>
+<div class="controls">برای XL و ۴۰–۴۲ یک کد داخلی مشترک انتخاب کنید. «سایر» فقط برای کالاهای مستقل از موجودی دارماست.
+<input placeholder="جست‌وجوی عنوان یا DKPC" oninput="for(const r of document.querySelectorAll('#dkrows tr'))r.hidden=!r.innerText.toLowerCase().includes(this.value.toLowerCase())"></div>
+<datalist id="codes">{% for p in products %}<option value="{{ p.label }}"></option>{% endfor %}<option value="سایر"></option></datalist>
+<table><thead><tr><th>DKPC</th><th>عنوان و سایز</th><th>تا امروز</th><th>فردا</th><th>باز</th><th>آزاد</th><th>کد فیزیکی</th></tr></thead>
+<tbody id="dkrows">{% for r in rows %}<tr {% if r.free == 0 %}class="zero"{% endif %}><td>{{ r.pk }}</td><td>{{ r.title }}</td>
+<td>{{ r.due|default_if_none:"—" }}</td><td>{{ r.tomorrow|default_if_none:"—" }}</td><td>{{ r.total|default_if_none:"—" }}</td><td>{{ r.free|default_if_none:"—" }}</td>
+<td><input dir="ltr" list="codes" name="dk_{{ r.pk }}" value="{{ r.label }}" placeholder="انتخاب کد"></td></tr>{% endfor %}</tbody></table>
+</section>
+<section class="controls"><h4>۲ · پیش‌نمایش اولین محموله</h4>
+ظرفیت <select name="cap"><option>300</option><option {% if cap == 400 %}selected{% endif %}>400</option></select>
+ذخیره تا نوبت بعد <select name="gap">{% for n in '123' %}<option value="{{ n }}" {% if gap|stringformat:"s" == n %}selected{% endif %}>{{ n }} روز</option>{% endfor %}</select>
+<label><input type="checkbox" name="white" {% if white %}checked{% endif %}> ۴۰۰ در M، XL و XXL با سفید به‌جای طوسی</label>
+<br><label><input type="checkbox" name="first"> هیچ پک آماده یا محموله در مسیر نداریم و تعهدات را بررسی کرده‌ام.</label>
+<button class="btn btn-primary">ذخیره ارتباط کدها و محاسبه</button>
+<p>فقط ارتباط کدها ذخیره می‌شود. هیچ فروش، انتقال یا مصرفی ثبت نمی‌شود. ابتدا تعهدات و ذخیره خورشید، سپس ۵ روز برای پنج کد اول و ۲ روز برای بقیه. خانه در محاسبه نیست.</p>
+{% for msg in issues %}<div>• {{ msg }}</div>{% endfor %}
+{% if overload %}تعهد باز {{ overload }} پک بیشتر از ظرفیت یک نوبت است.{% endif %}
+</section></form>
+<section><h4>۳ · فروش ۲۸ روز کامل گذشته و پیشنهاد انبارش</h4>
+{% if not issues %}جمع پیشنهادی اضافه بر سفارش‌ها <b>{{ proposed }} پک</b>{% endif %}
+{% for k,v in deficits.items %}<div>کسری برای تعهد یا ذخیره {{ k.0 }} {{ k.1 }} — {{ v }} عدد</div>{% endfor %}
+<p>پیشنهاد در سطح سایز فیزیکی است. سهم برچسب‌های مختلف هنوز تعیین نشده است. ترکیب پک را قبل از اجرا کنترل کنید.</p>
+<table><tr><th>کد / سایز</th><th>فروش</th><th>باز</th><th>ذخیره شامل تعهد</th><th>انبارش اضافه</th><th>ملاحظات</th></tr>
+{% for p in products %}<tr><td>{{ p.label }}</td><td>{{ p.sold }}</td><td>{% if p.ids %}{{ p.open }}{% else %}—{% endif %}</td><td>{{ p.reserve|default_if_none:"—" }}</td><td><b>{{ p.plan|default_if_none:"—" }}</b></td><td>{% if p.top %}پرفروش · {% endif %}{% if p.changed %}جایگزین سفید · {% endif %}{% if not p.recipe %}ترکیب ناقص {% endif %}{% if p.hold %}بدون اتصال{% endif %}</td></tr>{% endfor %}</table></section>
+</main>{% endblock %}
