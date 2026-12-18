@@ -9,6 +9,11 @@
 @media print{.s81 .controls,nav,aside,.s81 details{display:none}.s81 section{overflow:visible}.s81 td{white-space:normal}}
 </style>
 <main class="s81">
+<section>فروش پنل در ۲۸ روز کامل گذشته · پنج مدل اول بر حسب پک
+<div class="stat">{% for name,n in top28 %}<span>{{ name }} <b>{{ n }}</b></span>{% endfor %}</div>
+کدهای پیشنهادی از روی مدل، تعداد و سایز استخراج شده‌اند. پیش از ذخیره آن‌ها را بررسی کنید.</section>
+{% if unresolved %}<details><summary>نیازمند بررسی تاریخ · {{ unresolved|length }} تنوع</summary>
+{% for r in unresolved %}<div>{{ r.pk }} · {{ r.title }} · {{ r.total }} پک باز</div>{% endfor %}</details>{% endif %}
 {% if picks %}
 <section><h4>برداشت تا پایان فردا · بر اساس زمان آخرین دریافت</h4>
 تا امروز {{ totals.due }} · فردا {{ totals.tomorrow }} · بعدتر {{ totals.later }} · تاریخ نامشخص {{ totals.unknown }}
@@ -38,7 +43,7 @@
 <table><thead><tr><th>DKPC</th><th>عنوان و سایز</th><th>تا امروز</th><th>فردا</th><th>باز</th><th>آزاد</th><th>کد فیزیکی</th></tr></thead>
 <tbody id="dkrows">{% for r in rows %}<tr {% if r.free == 0 %}class="zero"{% endif %}><td>{{ r.pk }}</td><td>{{ r.title }}</td>
 <td>{{ r.due|default_if_none:"—" }}</td><td>{{ r.tomorrow|default_if_none:"—" }}</td><td>{{ r.total|default_if_none:"—" }}</td><td>{{ r.free|default_if_none:"—" }}</td>
-<td><input dir="ltr" list="codes" name="dk_{{ r.pk }}" value="{{ r.label }}" placeholder="انتخاب کد"></td></tr>{% endfor %}</tbody></table>
+<td>{% if r.editable %}<input dir="ltr" list="codes" name="dk_{{ r.pk }}" value="{{ r.label }}" placeholder="انتخاب کد">{% else %}{{ r.label|default:"—" }}{% endif %}</td></tr>{% endfor %}</tbody></table>
 </section>
 <section class="controls"><h4>۲ · پیش‌نمایش اولین محموله</h4>
 ظرفیت <select name="cap"><option>300</option><option {% if cap == 400 %}selected{% endif %}>400</option></select>
