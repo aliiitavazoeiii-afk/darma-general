@@ -1,3 +1,4 @@
+from .audit169 import audit
 from .packing166 import packing
 from .reconcile167 import norm, match, SIZES
 from datetime import datetime, timedelta
@@ -42,7 +43,9 @@ def supply(request):
     if mode not in ('half','prior','raw'):
         mode = 'half'
     stock = StockBalance.objects.filter(brand__name='دارما', location__key='khorshid')
-    balances = {(s, c): max(q, 0) for s, c, q in stock.values_list('size__name','color__name','qty')}
+    physical = {(s, c): q for s, c, q in stock.values_list('size__name','color__name','qty')}
+    balances = {key:max(0,n) for key,n in physical.items()}
+    home = {(s,c):q for s,c,q in StockBalance.objects.filter(brand__name='دارما',location__key='home').values_list('size__name','color__name','qty')}
     items = ProductSize.objects.filter(active=True, product__active=True, product__brand__name='دارما')
     products = {}
     catalog = {}
@@ -125,6 +128,8 @@ def supply(request):
                    proposed=sum(p['plan'] or 0 for p in ranked),
                    overload=max(0, (snap.get('status') or {}).get('open_packs',0)-capacity))
     context["picks"], context["totals"] = packing(rows)
+    context['audit'] = audit(rows,products,physical,home)
+    context['tom_audit'] = audit([dict(r,total=r['tomorrow']) for r in rows],products,physical,home)
     if len(rows) > 950:
         for r in rows:
             r['editable'] = bool(r['total'] or r['free'] or r['label'])
