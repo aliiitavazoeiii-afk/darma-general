@@ -34,6 +34,13 @@ def supply(request):
                                     product_size__product__brand__name='دارما', quantity__gt=0)
     sold = dict(sales.values_list('product_size_id').annotate(n=Sum('quantity')))
     days = sales.values('day__date').distinct().count()
+    previous = SaleLine.objects.filter(day__date__gte=today-timedelta(days=56),
+        day__date__lt=today-timedelta(days=28), product_size__product__brand__name='دارما',quantity__gt=0)
+    prior = dict(previous.values_list('product_size_id').annotate(n=Sum('quantity')))
+    prior_days = previous.values('day__date').distinct().count()
+    mode = request.POST.get('forecast','half')
+    if mode not in ('half','prior','raw'):
+        mode = 'half'
     stock = StockBalance.objects.filter(brand__name='دارما', location__key='khorshid')
     balances = {(s, c): max(q, 0) for s, c, q in stock.values_list('size__name','color__name','qty')}
     items = ProductSize.objects.filter(active=True, product__active=True, product__brand__name='دارما')
@@ -52,7 +59,10 @@ def supply(request):
         valid = bool(recipe) and min(recipe.values()) > 0 and sum(recipe.values()) == x.product.pack_qty
         label = f'{code} / {size}'
         catalog.setdefault((norm(code),SIZES.get(size,size),x.product.pack_qty),[]).append(label)
-        products[label] = dict(code=code, size=size, label=label, sold=sold.get(x.pk,0),
+        raw = sold.get(x.pk,0)
+        old = prior.get(x.pk,0)
+        estimate = {'half':raw/2,'prior':old,'raw':raw}[mode]
+        products[label] = dict(code=code, size=size, label=label, sold=estimate, raw=raw, prior=old,
                                recipe=recipe if valid else {}, changed=changed,
                                free=0, open=0, hold=True, ids=[], plan=None)
     mapping = read('mapping.json')
@@ -71,7 +81,7 @@ def supply(request):
     missing = 0
     for row in rows:
         key = str(row['pk'])
-        label = mapping.get(key, match(row['title'], catalog))
+        label = mapping.get(key) or match(row['title'], catalog)
         row['label'] = label
         if row['total'] is None or row['free'] is None:
             continue
@@ -93,6 +103,8 @@ def supply(request):
     if snap and (timezone.now()-datetime.fromisoformat(snap['at']) > timedelta(hours=2)
                  or datetime.fromisoformat(snap['at']).date() != today):
         issues.append('گزارش قدیمی است. همگام‌سازی لازم است.')
+    if mode == 'prior' and prior_days < 14:
+        issues.append('سابقه دوره قبل برای محاسبه کافی نیست.')
     if days < 14:
         issues.append('کمتر از ۱۴ روز سابقه فروش در ۲۸ روز اخیر ثبت شده است.')
     if any(p['open'] and not p['recipe'] for p in products.values()):
@@ -107,8 +119,8 @@ def supply(request):
         deficits = allocate(ranked, balances, capacity - sum(r['total'] for r in rows if r['label'] == 'سایر'), gap)
     totals28 = Counter()
     for p in ranked:
-        totals28[p['code']] += p['sold']
-    context = dict(top28=totals28.most_common(5), unresolved=[r for r in rows if r['total'] and r['tomorrow'] is None],sync=request.GET.get('sync'), snap=snap, rows=rows, products=ranked, days=days, issues=issues,
+        totals28[p['code']] += p['raw']
+    context = dict(mode=mode, prior_days=prior_days,top28=totals28.most_common(5), unresolved=[r for r in rows if r['total'] and r['tomorrow'] is None],sync=request.GET.get('sync'), snap=snap, rows=rows, products=ranked, days=days, issues=issues,
                    deficits=deficits, cap=capacity, gap=gap, white=white, probe=read('probe.json'),
                    proposed=sum(p['plan'] or 0 for p in ranked),
                    overload=max(0, (snap.get('status') or {}).get('open_packs',0)-capacity))
