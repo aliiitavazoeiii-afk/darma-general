@@ -149,6 +149,16 @@ def _collect(probe):
         invalid += 1
     if timezone.localdate() != today:
         invalid += 1
+    if any(r['total'] and r['tomorrow'] is None for r in rows):
+        from .reconcile167 import dates
+        try:
+            status.update(dates(rows, today, get_json))
+        except Exception as exc:
+            status['order_check'] = error_label(exc)
+    if timezone.localdate() != today:
+        invalid += 1
+    status['tomorrow_units'] = sum(r['tomorrow'] or 0 for r in rows)
+    status['undated_units'] = sum(r['total'] or 0 for r in rows if r['tomorrow'] is None)
     status.update(invalid=invalid, unknown_free=sum(x['free'] is None for x in rows),
                   unknown_dates=sum(x['tomorrow'] is None for x in rows),
                   open_packs=sum(x['total'] or 0 for x in rows))
