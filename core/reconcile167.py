@@ -51,6 +51,8 @@ def dates(rows, today, get):
 
 
 def norm(code):
+    if re.fullmatch(r'(?:pack|PACK|D|rah|bear) +[0-9]+', code):
+        code = code.replace(' ', '')
     if code in ('06','6','pack6','PACK-6'):
         return 'pack6'
     if re.fullmatch(r'(?:pack|PACK|D|rah|bear)-?[0-9]+', code):
