@@ -11,16 +11,27 @@ fi
 git merge-base --is-ancestor "$base" "$target"
 echo "=== LOCAL FILE STATUS ==="
 git status --short --untracked-files=no
-if [[ "$old" != "$target" ]]; then
-    echo "=== API CHECK ON RUNNING V164 ==="
-    { git show "$target:core/supply_v81.py" | sed 's/^from \.digikala_client_v40/from core.digikala_client_v40/'; cat <<'PYTHON'
-with tempfile.TemporaryDirectory() as work:
-    ROOT = Path(work)
-    print(json.dumps(collect(True), ensure_ascii=False))
+git diff --quiet "$old" "$target" -- Caddyfile || { echo "STOP: Caddyfile conflict"; exit 1; }
+umask 077
+mkdir -p /var/backups/darma
+cp Caddyfile "$(mktemp /var/backups/darma/Caddyfile.XXXXXXXX)"
+echo "=== AUTH CHECK ==="
+docker compose exec -T web python manage.py shell <<'PYTHON'
+from core import digikala_client_v40 as dk
+original = dk._request_once
+def trace(method, path, **kwargs):
+    status, data = original(method, path, **kwargs)
+    print(method, path.split('?')[0], status)
+    return status, data
+dk._request_once = trace
+try:
+    dk.get_json('/open-api/v1/commitments?page=1&size=1')
+except Exception as exc:
+    print('AUTH CHECK FAILED', type(exc).__name__, getattr(exc,'status_code',None))
+    raise SystemExit(1)
+print('AUTH OK')
 PYTHON
-    } | docker compose exec -T web python manage.py shell || echo "Probe unavailable"
-fi
-if ! git -c core.fileMode=false diff --quiet HEAD -- . || ! git diff --cached --quiet; then
+if ! git -c core.fileMode=false diff --quiet HEAD -- . ':(exclude)Caddyfile' || ! git diff --cached --quiet; then
     echo "STOP: local content changes. No files replaced."
     git -c core.fileMode=false diff --stat HEAD
     exit 1
