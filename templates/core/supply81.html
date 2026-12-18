@@ -9,6 +9,14 @@
 @media print{.s81 .controls,nav,aside,.s81 details{display:none}.s81 section{overflow:visible}.s81 td{white-space:normal}}
 </style>
 <main class="s81">
+{% if picks %}
+<section><h4>برداشت تا پایان فردا · بر اساس زمان آخرین دریافت</h4>
+تا امروز {{ totals.due }} · فردا {{ totals.tomorrow }} · بعدتر {{ totals.later }} · تاریخ نامشخص {{ totals.unknown }}
+<p>ردیف‌های نامشخص در برداشت نیامده‌اند. برچسب هر تنوع جدا بماند. قبل از اجرا با محموله‌های آماده و تاریخ دریافت تطبیق دهید.</p>
+{% if not snap.ready %}<strong>گزارش ناقص است. این فهرست فقط برای بررسی است.</strong>{% endif %}
+<table><tr><th>مدل</th><th>سایز فیزیکی</th><th>رنگ عنوان</th><th>پک</th><th>تفکیک برچسب</th></tr>
+{% for g in picks %}<tr><td>{{ g.code }}</td><td>{{ g.size }}</td><td>{{ g.color }}</td><td>{{ g.qty }}</td><td dir="ltr">{{ g.labels|join:" + " }}</td></tr>{% endfor %}</table></section>
+{% endif %}
 <a href="/digikala/">مرکز دیجی‌کالا</a>
 <h2>تأمین و بسته‌بندی دارما</h2>
 <form method="post" class="controls">{% csrf_token %}<button class="btn btn-primary" name="sync" value="1">دریافت تازه از دیجی‌کالا</button></form>
