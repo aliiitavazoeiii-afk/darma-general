@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 from collections import Counter
+from math import ceil
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlencode
@@ -179,7 +180,7 @@ def allocate(products, balances, capacity, buffer_days):
     for p in products:
         ranked[p['code']] += p['sold']
         p['plan'] = 0
-        p['reserve'] = max(p['open'], (p['sold'] * buffer_days + 27) // 28)
+        p['reserve'] = max(p['open'], ceil(p['sold'] * buffer_days / 28))
         for key, qty in p['recipe'].items():
             available[key] -= qty * p['reserve']
     top = {code for code, count in ranked.most_common(5) if count}
@@ -187,13 +188,13 @@ def allocate(products, balances, capacity, buffer_days):
     for p in products:
         p['top'] = p['code'] in top
         days = 5 if p['top'] else 2
-        p['target'] = max(0, (p['sold'] * days + 27) // 28 - p['free'])
+        p['target'] = max(0, ceil(p['sold'] * days / 28) - p['free'])
     # Progressive coverage, fastest movers first within each day.
     for day in range(1, 6):
         for p in sorted(products, key=lambda x: (not x['top'], -x['sold'])):
             if p['hold'] or not p['recipe']:
                 continue
-            need = min(p['target'], (day * p['sold'] + 27) // 28 - p['free'])
+            need = min(p['target'], ceil(day * p['sold'] / 28) - p['free'])
             limit = min(available[k] // n for k, n in p['recipe'].items())
             take = max(0, min(remaining, need - p['plan'], limit))
             p['plan'] += take
