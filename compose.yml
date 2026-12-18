@@ -21,6 +21,7 @@ services:
     env_file: .env
     volumes:
       - /opt/darma-secrets/digikala/runtime:/run/secrets/digikala
+      - supply81:/var/lib/darma-supply
     depends_on:
       db:
         condition: service_healthy
@@ -43,3 +44,4 @@ volumes:
   pgdata:
   caddy_data:
   caddy_config:
+  supply81:
