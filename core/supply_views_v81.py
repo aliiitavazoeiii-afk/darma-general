@@ -1,4 +1,5 @@
 from .packing166 import packing
+from .reconcile167 import norm, match, SIZES
 from datetime import datetime, timedelta
 from collections import Counter
 
@@ -37,6 +38,7 @@ def supply(request):
     balances = {(s, c): max(q, 0) for s, c, q in stock.values_list('size__name','color__name','qty')}
     items = ProductSize.objects.filter(active=True, product__active=True, product__brand__name='دارما')
     products = {}
+    catalog = {}
     white = request.POST.get('white') == 'on'
     for x in items.select_related('product','size').prefetch_related('product__composition__color'):
         code, size = x.product.code, x.size.name
@@ -49,6 +51,7 @@ def supply(request):
             recipe[size, color] += line.qty
         valid = bool(recipe) and min(recipe.values()) > 0 and sum(recipe.values()) == x.product.pack_qty
         label = f'{code} / {size}'
+        catalog.setdefault((norm(code),SIZES.get(size,size),x.product.pack_qty),[]).append(label)
         products[label] = dict(code=code, size=size, label=label, sold=sold.get(x.pk,0),
                                recipe=recipe if valid else {}, changed=changed,
                                free=0, open=0, hold=True, ids=[], plan=None)
@@ -68,14 +71,15 @@ def supply(request):
     missing = 0
     for row in rows:
         key = str(row['pk'])
-        label = mapping.get(key, '')
+        label = mapping.get(key, match(row['title'], catalog))
         row['label'] = label
         if row['total'] is None or row['free'] is None:
             continue
         if label == 'سایر':
             continue
         if label not in products:
-            missing += 1
+            if row["total"] or row["free"]:
+                missing += 1
             continue
         p = products[label]
         p['ids'].append(key)
@@ -83,7 +87,7 @@ def supply(request):
         p['open'] += row['total'] or 0
         p['free'] += row['free'] or 0
     if missing:
-        issues.append(f'{missing} تنوع هنوز به کد داخلی وصل نشده است.')
+        issues.append(f'{missing} تنوع دارای تعهد یا موجودی آزاد هنوز به کد داخلی وصل نشده است.')
     if not snap.get('ready') or snap.get('status',{}).get('in_transit'):
         issues.append('اطلاعات ناقص، تعهد ناسازگار یا کالا در راه است. تأمین خودکار متوقف شد.')
     if snap and (timezone.now()-datetime.fromisoformat(snap['at']) > timedelta(hours=2)
@@ -101,9 +105,22 @@ def supply(request):
     deficits = {}
     if not issues:
         deficits = allocate(ranked, balances, capacity - sum(r['total'] for r in rows if r['label'] == 'سایر'), gap)
-    context = dict(sync=request.GET.get('sync'), snap=snap, rows=rows, products=ranked, days=days, issues=issues,
+    totals28 = Counter()
+    for p in ranked:
+        totals28[p['code']] += p['sold']
+    context = dict(top28=totals28.most_common(5), unresolved=[r for r in rows if r['total'] and r['tomorrow'] is None],sync=request.GET.get('sync'), snap=snap, rows=rows, products=ranked, days=days, issues=issues,
                    deficits=deficits, cap=capacity, gap=gap, white=white, probe=read('probe.json'),
                    proposed=sum(p['plan'] or 0 for p in ranked),
                    overload=max(0, (snap.get('status') or {}).get('open_packs',0)-capacity))
     context["picks"], context["totals"] = packing(rows)
+    if len(rows) > 950:
+        for r in rows:
+            r['editable'] = bool(r['total'] or r['free'] or r['label'])
+        if sum(r['editable'] for r in rows)>950:
+            issues.append('تعداد ردیف‌ها بیشتر از ظرفیت فرم است.')
+            for r in rows:
+                r['editable'] = bool(r['total'] or r['free'])
+    else:
+        for r in rows:
+            r['editable'] = True
     return render(request, 'core/supply81.html', context)
