@@ -1,4 +1,5 @@
 from django.urls import path
+from .supply_views_v81 import supply
 
 from . import (
     business_receipts_v64,
@@ -58,6 +59,7 @@ from . import (
 )
 
 urlpatterns = [
+    path("digikala/supply/", supply, name="supply81"),
     path("control-room/", control_room_v156.control_room, name="control_room"),
     path("", excel_dashboard_v89.dashboard, name="dashboard"),
     path("digikala/", digikala_views_v40.digikala_home, name="digikala"),
