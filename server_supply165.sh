@@ -16,12 +16,15 @@ umask 077
 mkdir -p /var/backups/darma
 cp Caddyfile "$(mktemp /var/backups/darma/Caddyfile.XXXXXXXX)"
 echo "=== AUTH CHECK ==="
-docker compose exec -T web python manage.py shell <<'PYTHON'
-from core import digikala_client_v40 as dk
+read -r -p "Digikala seller code: " seller </dev/tty
+[[ "$seller" =~ ^[a-zA-Z0-9_-]{1,80}$ ]] || { echo "Invalid seller code"; exit 1; }
+{ git show "$target:core/digikala_client_v40.py"; echo; cat <<'PYTHON'
+import sys
+dk = sys.modules[__name__]
 original = dk._request_once
 def trace(method, path, **kwargs):
     status, data = original(method, path, **kwargs)
-    print(method, path.split('?')[0], status)
+    print(method, path.split('?')[0], status, 'Invalid User-Agent' if _agent_error(data) else '')
     return status, data
 dk._request_once = trace
 try:
@@ -29,8 +32,10 @@ try:
 except Exception as exc:
     print('AUTH CHECK FAILED', type(exc).__name__, getattr(exc,'status_code',None))
     raise SystemExit(1)
+dk._atomic_write(dk.SECRET_DIR / 'seller_code.txt', os.environ['DIGIKALA_SELLER_CODE'])
 print('AUTH OK')
 PYTHON
+} | docker compose exec -T -e DIGIKALA_SELLER_CODE="$seller" web python -
 if ! git -c core.fileMode=false diff --quiet HEAD -- . ':(exclude)Caddyfile' || ! git diff --cached --quiet; then
     echo "STOP: local content changes. No files replaced."
     git -c core.fileMode=false diff --stat HEAD
