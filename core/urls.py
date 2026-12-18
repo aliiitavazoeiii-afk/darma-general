@@ -1,3 +1,4 @@
+from .supply_views_v81 import supply
 from django.urls import path
 
 from . import (
@@ -38,6 +39,7 @@ from . import (
 )
 
 urlpatterns = [
+    path("digikala/supply/", supply, name="supply81"),
     path("", excel_dashboard.dashboard, name="dashboard"),
     path("digikala/", digikala_views_v40.digikala_home, name="digikala"),
     path("digikala/summary/", digikala_views_v40.digikala_summary, name="digikala_summary"),

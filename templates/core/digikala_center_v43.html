@@ -5,6 +5,7 @@
 </div>
 {% include 'core/_digikala_nav_v43.html' with dk_section='home' %}
 <div class="row g-3">
+  <div class="col-12"><a class="btn btn-primary" href="/digikala/supply/">تأمین و برنامه بسته‌بندی</a></div>
   <div class="col-md-6 col-xl-4"><a class="text-decoration-none" href="{% url 'digikala_orders' %}"><div class="card glass-card h-100"><div class="card-body p-4"><div class="page-kicker">کار روزانه</div><h3 class="mt-2">سفارش روزانه</h3>{% if delivery.effective_total != None %}<div class="kpi num text-warning mt-3">{{ delivery.effective_total|groupnum }}</div><div class="text-secondary">آخرین تعهد مؤثر Cache شده</div>{% else %}<div class="mt-4 text-secondary">فردا، پس‌فردا و روزهای بعد با DKP/DKPC</div>{% endif %}</div></div></a></div>
   <div class="col-md-6 col-xl-4"><a class="text-decoration-none" href="{% url 'digikala_products' %}"><div class="card glass-card h-100"><div class="card-body p-4"><div class="page-kicker">کاتالوگ فعلی</div><h3 class="mt-2">محصولات</h3><div class="mt-4 text-secondary">همه محصولات فعلی از Inventory API؛ شامل محصولات قدیمی</div></div></div></a></div>
   <div class="col-md-6 col-xl-4"><a class="text-decoration-none" href="{% url 'digikala_packages' %}"><div class="card glass-card h-100"><div class="card-body p-4"><div class="page-kicker">ارسال</div><h3 class="mt-2">محموله‌ها</h3><div class="mt-4 text-secondary">محموله‌های ثبت‌شده، وضعیت دریافت و انبار مقصد</div></div></div></a></div>
