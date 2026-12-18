@@ -1,3 +1,4 @@
+from .packing166 import packing
 from datetime import datetime, timedelta
 from collections import Counter
 
@@ -104,4 +105,5 @@ def supply(request):
                    deficits=deficits, cap=capacity, gap=gap, white=white, probe=read('probe.json'),
                    proposed=sum(p['plan'] or 0 for p in ranked),
                    overload=max(0, (snap.get('status') or {}).get('open_packs',0)-capacity))
+    context["picks"], context["totals"] = packing(rows)
     return render(request, 'core/supply81.html', context)
