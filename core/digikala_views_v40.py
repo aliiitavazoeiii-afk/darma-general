@@ -69,12 +69,12 @@ def digikala_orders(request):
         }
         page_error = str(exc)
     order_sections = [
-        (f"تحویل امروز · {orders.get('today_jalali', '—')}", orders.get("today_products", []), orders.get("today_total", 0)),
+        (f"تا پایان امروز با احتساب عقب‌افتاده · {orders.get('today_jalali', '—')}", orders.get("due_products", []), orders.get("due_total", 0)),
         (f"تحویل فردا · {orders.get('tomorrow_jalali', '—')}", orders.get("tomorrow_products", []), orders.get("tomorrow_total", 0)),
         (f"تحویل پس‌فردا · {orders.get('day_after_jalali', '—')}", orders.get("day_after_products", []), orders.get("day_after_total", 0)),
         ("تاریخ نامشخص", orders.get("unknown_products", []), orders.get("unknown_total", 0)),
         ("روزهای بعد", orders.get("later_products", []), orders.get("later_total", 0)),
-        ("عقب‌افتاده", orders.get("delayed_products", []), orders.get("delayed_total", 0)),
+
     ]
     return render(request, "core/digikala_orders_v43.html", {
         "orders": orders, "order_sections": order_sections, "digikala_error": page_error, "dk_section": "orders",
