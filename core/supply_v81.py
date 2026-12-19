@@ -139,6 +139,8 @@ def _collect(probe):
                     item['free'] = max(0, sellable - max(0, reserve - total))
                 if total == due:
                     item['tomorrow'] = 0
+                elif future is not None and pk not in future and not due:
+                    item['tomorrow'] = 0
                 elif future and pk in future:
                     through = number(future[pk]['commitment']['all'])
                     if due <= through <= total:
