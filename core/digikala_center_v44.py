@@ -138,7 +138,7 @@ def _group_products(variant_rows, quantity_key):
 
 def get_daily_orders_center(*, force=False):
     today = timezone.localdate()
-    key = "orders-v170-" + today.isoformat()
+    key = "orders-v171-" + today.isoformat()
     if not force:
         cached = cache.get(key)
         if cached is not None:
@@ -147,7 +147,23 @@ def get_daily_orders_center(*, force=False):
     tomorrow = today + timedelta(days=1)
     day_after = today + timedelta(days=2)
 
-    base_rows = get_commitment_rows(force=True)
+    from .supply_v81 import scan, indexed, number
+    def checked(day=None):
+        try:
+            items = scan("commitments", day)
+            indexed(items, "variantId")
+            for item in items:
+                c = item["commitment"]
+                number(c["all"])
+                if day is None:
+                    for field in ("today","delayed","nextDays"):
+                        number(c[field])
+            return items
+        except (KeyError, TypeError, ValueError) as exc:
+            raise DigikalaAPIError("اطلاعات تعهدات کامل دریافت نشد.") from exc
+    base_rows = checked()
+    base_ids = {_int(r["variantId"]) for r in base_rows}
+
     # Base row already gives delayed/today/nextDays. Only two future cumulative
     # reads are needed. Run them concurrently to cut page latency.
     maps = {}
@@ -155,8 +171,8 @@ def get_daily_orders_center(*, force=False):
     try:
         with ThreadPoolExecutor(max_workers=2) as executor:
             futures = {
-                executor.submit(_filtered_commitments, tomorrow): "tomorrow",
-                executor.submit(_filtered_commitments, day_after): "day_after",
+                executor.submit(checked, tomorrow): "tomorrow",
+                executor.submit(checked, day_after): "day_after",
             }
             for future in as_completed(futures):
                 maps[futures[future]] = _commitment_all_map(future.result())
@@ -166,7 +182,8 @@ def get_daily_orders_center(*, force=False):
 
     tomorrow_map = maps.get("tomorrow", {})
     day_after_map = maps.get("day_after", {})
-    date_split_ok = not bool(split_error)
+    date_split_ok = not bool(split_error) and not ((set(tomorrow_map) | set(day_after_map)) - base_ids)
+    filters_valid = date_split_ok
     split_issues = []
     variants = []
 
@@ -186,6 +203,11 @@ def get_daily_orders_center(*, force=False):
         start = today_qty + delayed_qty
         end = tomorrow_map.get(variant_id)
         end2 = day_after_map.get(variant_id)
+        # A complete cumulative filter omits variants with zero units by the cutoff.
+        if filters_valid and start == 0 and end is None:
+            end = 0
+        if filters_valid and end == 0 and end2 is None:
+            end2 = 0
         if all_qty != start + next_days:
             split_issues.append(variant_id)
             unknown_qty = next_days
@@ -215,6 +237,7 @@ def get_daily_orders_center(*, force=False):
             "size": _extract_size(title),
             "product_image": row.get("product_image") or "",
             "product_link": row.get("product_link") or "",
+            "due_qty": start,
             "unknown_qty": unknown_qty,
             "today_qty": today_qty,
             "tomorrow_qty": tomorrow_qty,
@@ -225,6 +248,8 @@ def get_daily_orders_center(*, force=False):
         })
 
     board = {
+        "due_total": sum(x["due_qty"] for x in variants),
+        "due_products": _group_products(variants, "due_qty"),
         "unknown_total": sum(x["unknown_qty"] for x in variants),
         "unknown_products": _group_products(variants, "unknown_qty"),
         "today_date": today.isoformat(),
@@ -250,7 +275,18 @@ def get_daily_orders_center(*, force=False):
         "split_issue_variants": split_issues[:20],
         "updated_at": timezone.localtime().isoformat(),
     }
-    cache.set(key, board, 60)
+    try:
+        summary = get_json("/open-api/v1/commitments/metadata")["data"]["summary_statistics"]
+        board["verified"] = (
+            number(summary["totalCommitments"]) == board["due_total"] + board["future_total"]
+            and number(summary["effectiveCommitments"]) == board["due_total"]
+            and number(summary["nonEffectiveCommitments"]) == board["future_total"]
+            and today == timezone.localdate()
+        )
+    except (DigikalaAPIError, KeyError, TypeError, ValueError):
+        board["verified"] = False
+    if board["verified"] and date_split_ok:
+        cache.set(key, board, 60)
     return board
 
 
