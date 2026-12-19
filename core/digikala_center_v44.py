@@ -137,16 +137,17 @@ def _group_products(variant_rows, quantity_key):
 
 
 def get_daily_orders_center(*, force=False):
+    today = timezone.localdate()
+    key = "orders-v170-" + today.isoformat()
     if not force:
-        cached = cache.get(ORDERS_CACHE_KEY)
+        cached = cache.get(key)
         if cached is not None:
             return cached
 
-    today = timezone.localdate()
     tomorrow = today + timedelta(days=1)
     day_after = today + timedelta(days=2)
 
-    base_rows = get_commitment_rows(force=force)
+    base_rows = get_commitment_rows(force=True)
     # Base row already gives delayed/today/nextDays. Only two future cumulative
     # reads are needed. Run them concurrently to cut page latency.
     maps = {}
@@ -181,26 +182,27 @@ def get_daily_orders_center(*, force=False):
         if next_days <= 0 and today_qty <= 0 and delayed_qty <= 0:
             continue
 
-        if split_error:
-            tomorrow_qty = 0
-            day_after_qty = 0
-            later_qty = next_days
-        else:
-            # all - nextDays is the cumulative past+today part already present in
-            # the unfiltered row; this avoids a third filtered API scan.
-            through_today = max(0, all_qty - next_days)
-            through_tomorrow = tomorrow_map.get(variant_id, through_today)
-            through_day_after = day_after_map.get(variant_id, through_tomorrow)
-            tomorrow_qty = max(0, through_tomorrow - through_today)
-            day_after_qty = max(0, through_day_after - through_tomorrow)
-            if tomorrow_qty + day_after_qty > next_days:
-                date_split_ok = False
-                split_issues.append(variant_id)
-                tomorrow_qty = 0
-                day_after_qty = 0
-                later_qty = next_days
+        tomorrow_qty = day_after_qty = later_qty = unknown_qty = 0
+        start = today_qty + delayed_qty
+        end = tomorrow_map.get(variant_id)
+        end2 = day_after_map.get(variant_id)
+        if all_qty != start + next_days:
+            split_issues.append(variant_id)
+            unknown_qty = next_days
+        elif next_days:
+            if end is None or not start <= end <= all_qty:
+                unknown_qty = next_days
             else:
-                later_qty = max(0, next_days - tomorrow_qty - day_after_qty)
+                tomorrow_qty = end - start
+                if end2 is None or not end <= end2 <= all_qty:
+                    unknown_qty = all_qty - end
+                else:
+                    day_after_qty = end2 - end
+                    later_qty = all_qty - end2
+            if unknown_qty:
+                split_issues.append(variant_id)
+        if split_issues:
+            date_split_ok = False
 
         title = str(row.get("titleFa") or "—")
         supplier_code = row.get("supplierCode") or "—"
@@ -213,6 +215,7 @@ def get_daily_orders_center(*, force=False):
             "size": _extract_size(title),
             "product_image": row.get("product_image") or "",
             "product_link": row.get("product_link") or "",
+            "unknown_qty": unknown_qty,
             "today_qty": today_qty,
             "tomorrow_qty": tomorrow_qty,
             "day_after_qty": day_after_qty,
@@ -222,6 +225,8 @@ def get_daily_orders_center(*, force=False):
         })
 
     board = {
+        "unknown_total": sum(x["unknown_qty"] for x in variants),
+        "unknown_products": _group_products(variants, "unknown_qty"),
         "today_date": today.isoformat(),
         "tomorrow_date": tomorrow.isoformat(),
         "day_after_date": day_after.isoformat(),
@@ -245,7 +250,7 @@ def get_daily_orders_center(*, force=False):
         "split_issue_variants": split_issues[:20],
         "updated_at": timezone.localtime().isoformat(),
     }
-    cache.set(ORDERS_CACHE_KEY, board, ORDERS_CACHE_SECONDS)
+    cache.set(key, board, 60)
     return board
 
 
