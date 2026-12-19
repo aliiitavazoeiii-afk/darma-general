@@ -3,15 +3,18 @@
 {% include 'core/_digikala_nav_v43.html' with dk_section='orders' %}
 {% if digikala_error %}<div class="alert alert-danger glass-card">{{ digikala_error }}</div>{% endif %}
 {% if not digikala_error %}
-<div class="mb-2">زمان دریافت <span dir="ltr">{{ orders.updated_at|slice:":16" }}</span> · عقب‌افتاده جدا از امروز است.</div>
+<div class="mb-2">زمان دریافت <span dir="ltr">{{ orders.updated_at|slice:":16" }}</span></div>
+{% if not orders.verified %}<div class="alert alert-danger">جمع ردیف‌ها با خلاصه دیجی‌کالا تأیید نشد. پیش از ارسال دوباره بررسی کنید.</div>{% endif %}
+<div class="row g-2 mb-3">
+<div class="col-6"><div class="card glass-card h-100"><div class="card-body">تا پایان امروز · {{ orders.today_jalali }}<div class="kpi num text-warning">{{ orders.due_total|groupnum }}</div>امروز {{ orders.today_total }} + عقب‌افتاده {{ orders.delayed_total }}</div></div></div>
+<div class="col-6"><div class="card glass-card h-100"><div class="card-body">کل تعهدات آینده<div class="kpi num">{{ orders.future_total|groupnum }}</div>فردا و تمام روزهای بعد</div></div></div>
+</div><h4>تفکیک تعهدات آینده</h4>
 {% if not orders.date_split_ok %}<div class="alert alert-warning">تفکیک تاریخ کامل نیست. پیش از ارسال، تعدادها را با پنل فروشنده تطبیق دهید.</div>{% endif %}
 <div class="row g-2 g-md-3 mb-4">
-  <div class="col-6 col-xl"><div class="card glass-card h-100"><div class="card-body"><div class="subheader">امروز · {{ orders.today_jalali }}</div><div class="kpi num mt-2">{{ orders.today_total|groupnum }}</div></div></div></div>
   <div class="col-6 col-xl"><div class="card glass-card h-100"><div class="card-body"><div class="subheader">تاریخ نامشخص</div><div class="kpi num mt-2">{{ orders.unknown_total|groupnum }}</div></div></div></div>
   <div class="col-6 col-xl"><div class="card glass-card h-100"><div class="card-body"><div class="subheader">فردا · {{ orders.tomorrow_jalali }}</div><div class="kpi num mt-2 text-warning">{{ orders.tomorrow_total|default:0|groupnum }}</div></div></div></div>
   <div class="col-6 col-xl"><div class="card glass-card h-100"><div class="card-body"><div class="subheader">پس‌فردا · {{ orders.day_after_jalali }}</div><div class="kpi num mt-2">{{ orders.day_after_total|default:0|groupnum }}</div></div></div></div>
   <div class="col-6 col-xl"><div class="card glass-card h-100"><div class="card-body"><div class="subheader">روزهای بعد</div><div class="kpi num mt-2">{{ orders.later_total|default:0|groupnum }}</div></div></div></div>
-  <div class="col-6 col-xl"><div class="card glass-card h-100"><div class="card-body"><div class="subheader">عقب‌افتاده</div><div class="kpi num mt-2 {% if orders.delayed_total %}text-danger{% endif %}">{{ orders.delayed_total|default:0|groupnum }}</div></div></div></div>
 </div>
 {% for section_title, products, total in order_sections %}
 <div class="card glass-card mb-4"><div class="card-header d-flex justify-content-between"><h3 class="card-title mb-0">{{ section_title }}</h3><strong class="num">{{ total|groupnum }} عدد</strong></div><div class="card-body"><div class="row g-3">
