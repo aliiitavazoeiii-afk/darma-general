@@ -1,3 +1,8 @@
+<style>
+select.v172-color-swap{appearance:none;-webkit-appearance:none;field-sizing:content;width:auto;max-width:100%;font-family:inherit;line-height:inherit;cursor:pointer;color-scheme:dark}
+select.v172-color-swap option{background:#122336;color:#c8def4}
+select.v172-color-swap:focus-visible{outline:1px solid #9dc4ef}
+</style>
 <form id="v161-csrf" class="d-none">{% csrf_token %}</form>
 <script>
 (function(){
@@ -7,6 +12,7 @@
   const csrf=document.querySelector('#v161-csrf input[name=csrfmiddlewaretoken]').value;
   const states=new WeakMap();
   let activeRow=null;
+  let colorBusy=false;
   const scrollKey='v161-scroll:'+location.pathname;
   try {
     const saved=JSON.parse(sessionStorage.getItem(scrollKey)||'null');
@@ -103,8 +109,31 @@
       location.reload();
     }finally{busy(row,false);}
   }
+  document.addEventListener('change',async e=>{
+    const chip=e.target.closest('select.v172-color-swap');if(!chip)return;
+    const source=chip.dataset.source,target=chip.value;
+    if(source===target)return;
+    if(colorBusy||activeRow){
+      chip.value=source;
+      if(activeRow)alert('ابتدا ویرایش ردیف را ذخیره یا لغو کن.');
+      return;
+    }
+    colorBusy=true;
+    const chips=[...document.querySelectorAll('select.v172-color-swap')];
+    chips.forEach(el=>el.disabled=true);
+    try{
+      const body=new URLSearchParams({csrfmiddlewaretoken:csrf,token:chip.dataset.token,source,target});
+      await json(chip.dataset.url,{method:'POST',body,headers:{'X-CSRFToken':csrf}});
+      try{sessionStorage.setItem(scrollKey,JSON.stringify({y:window.scrollY,x:[...document.querySelectorAll('.sold-table-wrap')].map(e=>e.scrollLeft)}));}catch(e){}
+      location.reload();
+    }catch(error){
+      chip.value=source;
+      colorBusy=false;chips.forEach(el=>el.disabled=false);
+      alert(error.message||'تغییر رنگ ذخیره نشد.');
+    }
+  });
   document.addEventListener('click',async e=>{
-    const button=e.target.closest('button[data-inline-action]');if(!button)return;
+    const button=e.target.closest('button[data-inline-action]');if(!button||colorBusy)return;
     const row=button.closest('.v161-sale-row');if(!row||!row.dataset.editUrl)return;
     try{
       const action=button.dataset.inlineAction;
@@ -122,3 +151,4 @@
   });
 })();
 </script>
+
