@@ -7,6 +7,7 @@ from .dateutils import format_jalali
 from .dia_gallery_v45 import dia_gallery_day_metrics
 from .finance import sale_line_metrics
 from .daily_sale_edit_v160 import display_rows
+from .daily_color_swap_v172 import attach_choices
 from .models import SaleDay, SaleLine
 from .telegram_inventory_alerts_v20 import notify_after_daily_report
 
@@ -288,6 +289,7 @@ def daily_report(request, day_id):
             ordered_brands.append((brand_name, values))
 
     expanded = [child for row in detail_rows for child in display_rows(row)]
+    attach_choices(expanded, request.user.pk)
     filter_brands = _build_filter_brands(expanded)
     primary_detail_rows = [row for row in expanded if row["brand_name"] in PRIMARY_REPORT_BRANDS]
     other_detail_rows = [row for row in expanded if row["brand_name"] not in PRIMARY_REPORT_BRANDS]
@@ -316,3 +318,4 @@ def daily_report(request, day_id):
         "dia_gallery": dia_gallery,
         "color_size_matrix": color_size_matrix,
     })
+
