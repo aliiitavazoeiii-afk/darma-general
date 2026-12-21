@@ -11,7 +11,7 @@ from .models import (
     Account, AccountEntry, AppSetting, BankTransfer, Brand, DigikalaSettlement,
     ElasticBalance, ElasticMovement, Expense, FabricRoll, InventoryAdjustment,
     InventoryMovement, PedramPayment, ProductComposition, ProductSize,
-    ProductionBatch, ProductionReceipt, ReturnRecord, SaleAllocation, SaleLine,
+    ProductionBatch, ProductionReceipt, ReturnRecord, SaleAllocation, SaleDay, SaleLine,
     SaleShortage, StockBalance, StockLocation, StockTransfer, SupplierAccount,
     SupplierEntry, TakvinPayment, TakvinPurchase,
 )
@@ -66,6 +66,8 @@ def _transfer_for_need(*, brand, size, color, needed, reference):
 @transaction.atomic
 def sync_sale_inventory(line):
     line = SaleLine.objects.select_for_update().select_related("day","product_size__product__brand","product_size__size").get(pk=line.pk)
+    if line.quantity > 0 and (line.report_edit_data or {}).get("color_swap_v172"):
+        raise ValueError("رنگ این فروش اصلاح شده؛ محاسبه مجدد ترکیب اصلی مجاز نیست.")
     product=line.product_size.product; brand=product.brand; size=line.product_size.size
     home=StockLocation.objects.get(key=StockLocation.HOME); ref=f"sale:{line.id}"
     previous_choices={s.source_color_id:(s.resolved,s.target_color_id) for s in line.shortages.all().order_by("id")}
@@ -124,7 +126,17 @@ def sync_sale(line):
 
 @transaction.atomic
 def resolve_shortage(shortage,target_color=None,keep_negative=False):
-    shortage=SaleShortage.objects.select_for_update().select_related("sale_line").get(pk=shortage.pk)
+    # Same lock order as report editing and the public shortage view.
+    seed=SaleShortage.objects.select_related("sale_line").get(pk=shortage.pk)
+    SaleDay.objects.select_for_update().get(pk=seed.sale_line.day_id)
+    line=SaleLine.objects.select_for_update().select_related(
+        "day","product_size__product__brand","product_size__size").get(pk=seed.sale_line_id)
+    shortage=SaleShortage.objects.select_for_update().select_related(
+        "source_color").get(pk=seed.pk, sale_line=line)
+    if (line.report_edit_data or {}).get("color_swap_v172"):
+        from .shortage_resolution_v173 import resolve_edited_fixed
+        # The correction changes stock only: no snapshot or receivable rewrite.
+        return resolve_edited_fixed(line,shortage,target_color,keep_negative)
     shortage.resolved=True; shortage.target_color=None if keep_negative else target_color; shortage.save(update_fields=["resolved","target_color"])
     return sync_sale(shortage.sale_line)
 
