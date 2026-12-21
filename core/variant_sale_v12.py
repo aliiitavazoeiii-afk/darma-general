@@ -149,6 +149,8 @@ def sync_variant_inventory(line, color_quantities):
         .select_related("product_size__product__brand", "product_size__size")
         .get(pk=line.pk)
     )
+    if line.quantity > 0 and (line.report_edit_data or {}).get("color_swap_v172"):
+        raise ValueError("رنگ این فروش اصلاح شده؛ محاسبه مجدد ترکیب اصلی مجاز نیست.")
     product = line.product_size.product
     if product.brand.name != "دارما" or not is_variable_color_product_code(product.code):
         raise ValueError("این تابع فقط برای محصولات دارما با رنگ متغیر از عنوان است.")
