@@ -82,21 +82,28 @@ def shortage_resolve(request, shortage_id):
         id=shortage_id,
     )
     from .daily_sale_edit_v160 import variable
-    if shortage.sale_line.report_edit_data or variable(shortage.sale_line):
+    line = shortage.sale_line
+    corrected = bool((line.report_edit_data or {}).get("color_swap_v172"))
+    if variable(line) or (line.report_edit_data and not corrected):
         return HttpResponse("برای این فروش اصلاح رنگ از صورت فروش تفکیکی انجام می‌شود.",status=409)
     choice = request.POST.get("target_color")
     keep_negative = choice == "none"
     target = None
     if choice and choice != "none":
         target = get_object_or_404(Color, id=choice)
-
-    shortage.resolved = True
-    shortage.target_color = None if keep_negative else target
-    shortage.save(update_fields=["resolved", "target_color"])
-    line = shortage.sale_line
-    result = sync_sale_inventory_v19(line)
-    snapshot_sale_line(line, line.product_size, line.sale_price)
-    sync_sale_receivable(line)
+    if corrected:
+        from .final_services import resolve_shortage
+        try:
+            result = resolve_shortage(shortage,target_color=target,keep_negative=keep_negative)
+        except (ValueError, SaleShortage.DoesNotExist) as exc:
+            return HttpResponse(str(exc),status=409)
+    else:
+        shortage.resolved = True
+        shortage.target_color = None if keep_negative else target
+        shortage.save(update_fields=["resolved", "target_color"])
+        result = sync_sale_inventory_v19(line)
+        snapshot_sale_line(line, line.product_size, line.sale_price)
+        sync_sale_receivable(line)
     pending = list(line.shortages.filter(resolved=False).select_related("source_color"))
     return render(
         request,
@@ -108,3 +115,4 @@ def shortage_resolve(request, shortage_id):
             "result": result,
         },
     )
+
