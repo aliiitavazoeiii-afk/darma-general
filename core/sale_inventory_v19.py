@@ -18,6 +18,8 @@ def sync_sale_inventory_v19(line):
         .select_related("day", "product_size__product__brand", "product_size__size")
         .get(pk=line.pk)
     )
+    if line.quantity > 0 and (line.report_edit_data or {}).get("color_swap_v172"):
+        raise ValueError("رنگ این فروش اصلاح شده؛ محاسبه مجدد ترکیب اصلی مجاز نیست.")
     if line.product_size.product.brand.name != "انبارش":
         return standard_sync_sale_inventory(line)
 
@@ -184,3 +186,4 @@ def sync_sale_inventory_v19(line):
     line.inventory_applied_quantity = line.quantity
     line.save(update_fields=["inventory_applied_quantity"])
     return {"shortages": created_shortages, "transferred": transferred, "stock_brand": "دارما"}
+
