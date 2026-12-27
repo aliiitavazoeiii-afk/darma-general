@@ -1,6 +1,8 @@
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
+from django.utils import timezone
+
 from .darma_cost_v55 import darma_cost_for
 from .models import AppSetting
 from .novani_cost_v59 import novani_cost_for
@@ -15,6 +17,17 @@ from .stripe_01_v151 import (
 # One-off Digikala promotion/settlement rule reported for 1405/07/08 only.
 # 1405/07/08 == 2026-09-30 Gregorian.
 DIGIKALA_ZERO_COMMISSION_DATES = {date(2026, 9, 30)}
+DIGIKALA_TARIFF_V174_FROM = "digikala_tariff_v174_from"
+
+
+def digikala_tariff_v174_start():
+    value = AppSetting.objects.filter(key=DIGIKALA_TARIFF_V174_FROM).values_list("value", flat=True).first()
+    return date.fromisoformat(value) if value else None
+
+
+def digikala_tariff_v174_applies(sale_date):
+    start = digikala_tariff_v174_start()
+    return start is not None and (sale_date or timezone.localdate()) >= start
 
 
 def _setting(key, default):
@@ -33,9 +46,11 @@ def is_digikala_zero_commission_date(sale_date):
     return sale_date in DIGIKALA_ZERO_COMMISSION_DATES
 
 
-def digikala_fee_for_unit(sale_price, sale_date=None, *, product_code=None, brand_name=None, pack_qty=None):
+def digikala_fee_for_unit(sale_price, sale_date=None, *, product_code=None, brand_name=None, pack_qty=None, new_tariff=None):
     price = Decimal(sale_price or 0)
-    commission_rate = _setting("digikala_commission_percent", 24) / Decimal(100)
+    if new_tariff is None:
+        new_tariff = digikala_tariff_v174_applies(sale_date)
+    commission_rate = Decimal("0.24") if new_tariff else _setting("digikala_commission_percent", 24) / Decimal(100)
     if is_digikala_zero_commission_date(sale_date):
         commission_rate = Decimal(0)
     elif five_pack_19_applies(sale_date, pack_qty):
@@ -45,10 +60,16 @@ def digikala_fee_for_unit(sale_price, sale_date=None, *, product_code=None, bran
         # Only the NEW stripe-01 Darma SKU, only 1–10 Azar 1405.
         # Processing floor, VAT basis and other categories remain unchanged.
         commission_rate = Decimal("0.13")
-    processing_rate = _setting("digikala_processing_percent", 7) / Decimal(100)
-    processing_floor = _setting("digikala_processing_floor", 36000)
-    vat_rate = _setting("digikala_vat_percent", 10) / Decimal(100)
-    floor_taxable = _setting("digikala_floor_taxable_part", 18000)
+    if new_tariff:
+        processing_rate = Decimal("0.07")
+        processing_floor = Decimal(39600)
+        vat_rate = Decimal("0.10")
+        floor_taxable = processing_floor / Decimal(2)
+    else:
+        processing_rate = _setting("digikala_processing_percent", 7) / Decimal(100)
+        processing_floor = _setting("digikala_processing_floor", 36000)
+        vat_rate = _setting("digikala_vat_percent", 10) / Decimal(100)
+        floor_taxable = _setting("digikala_floor_taxable_part", 18000)
     commission = price * commission_rate
     raw_processing = price * processing_rate
     if raw_processing < processing_floor:
@@ -180,3 +201,4 @@ def sale_line_metrics(line):
         result["margin"] = result["profit"]/result["gross"]*100 if result["gross"] else 0
         return result
     return apply_manual_sale_values(base, manual_sale_values(line, 0))
+
