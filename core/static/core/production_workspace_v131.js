@@ -322,7 +322,7 @@
           const badge = document.createElement('span');
           badge.className = 'prod131-state pending';
           badge.textContent = 'تحویل منتظر ثبت در انبار';
-          badge.title = 'تعداد ثبت‌شده هنوز به موجودی خانه یا خورشید اضافه نشده است';
+          badge.title = 'تعداد ثبت‌شده هنوز به موجودی مقصد اضافه نشده است';
           status.prepend(badge);
         }
       } else {

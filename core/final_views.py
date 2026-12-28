@@ -180,14 +180,16 @@ def materials(request):
 
 @login_required
 def production(request):
-    batches=list(ProductionBatch.objects.select_related("fabric_roll").prefetch_related("receipts__size","receipts__color","receipts__destination")[:60]); sizes=Size.objects.all(); colors=Color.objects.filter(active=True); locations=StockLocation.objects.all(); available_rolls=FabricRoll.objects.exclude(location=FabricRoll.CONSUMED)
+    batches=list(ProductionBatch.objects.select_related("fabric_roll").prefetch_related("receipts__size","receipts__color","receipts__destination")[:60]); sizes=Size.objects.all(); colors=Color.objects.filter(active=True); locations=StockLocation.objects.filter(key__in=[StockLocation.OFFICE, StockLocation.KHORSHID]); available_rolls=FabricRoll.objects.exclude(location=FabricRoll.CONSUMED)
     if request.method=="POST":
         try:
             action=request.POST.get("action")
             if action=="batch":
                 batch=ProductionBatch.objects.create(code=(request.POST.get("code") or "").strip(),fabric_roll_id=request.POST.get("fabric_roll") or None,cut_date=_date(request.POST.get("date")),expected_qty=max(0,_int(request.POST.get("expected_qty"))),elastic16_used_kg=_dec(request.POST.get("elastic16_used_kg")),elastic25_used_kg=_dec(request.POST.get("elastic25_used_kg")),elastic16_unit_cost=max(0,_int(request.POST.get("elastic16_unit_cost"))),elastic25_unit_cost=max(0,_int(request.POST.get("elastic25_unit_cost"))),note=request.POST.get("note","")); prepare_batch(batch); messages.success(request,"صورت برش/بچ تولید ثبت شد.")
             elif action=="receipt":
-                receipt=ProductionReceipt.objects.create(batch_id=request.POST.get("batch"),date=_date(request.POST.get("date")),size_id=request.POST.get("size"),color_id=request.POST.get("color"),qty=max(1,_int(request.POST.get("qty"),1)),destination_id=request.POST.get("destination"),note=request.POST.get("note","")); sync_production_receipt(receipt); messages.success(request,"تحویل محصول از پدرام ثبت و به موجودی اضافه شد.")
+                destination = StockLocation.objects.get(pk=request.POST.get("destination"),
+                    key__in=[StockLocation.OFFICE, StockLocation.KHORSHID])
+                receipt=ProductionReceipt.objects.create(batch_id=request.POST.get("batch"),date=_date(request.POST.get("date")),size_id=request.POST.get("size"),color_id=request.POST.get("color"),qty=max(1,_int(request.POST.get("qty"),1)),destination_id=destination.pk,note=request.POST.get("note","")); sync_production_receipt(receipt); messages.success(request,"تحویل محصول از پدرام ثبت و به موجودی اضافه شد.")
             else:
                 batch=get_object_or_404(ProductionBatch,id=request.POST.get("batch")); close_batch(batch); messages.success(request,"بچ بسته شد و پارچه مصرف‌شده ثبت شد.")
         except Exception as exc: messages.error(request,str(exc))

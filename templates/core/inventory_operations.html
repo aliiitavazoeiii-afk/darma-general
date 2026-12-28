@@ -77,6 +77,10 @@
             <select class="form-select" id="transfer-direction" name="direction">
               <option value="warehouse_to_home" selected>از انبار به خانه</option>
               <option value="home_to_warehouse">از خانه به انبار</option>
+              <option value="warehouse_to_office">از انبار به دفتر</option>
+              <option value="office_to_warehouse">از دفتر به انبار</option>
+              <option value="home_to_office">از خانه به دفتر</option>
+              <option value="office_to_home">از دفتر به خانه</option>
             </select>
           </div>
         </div>
@@ -86,7 +90,8 @@
           <div class="color-entry-cell transfer-color-cell" data-color-id="{{ color.id }}">
             <label class="form-label" for="transfer-color-{{ color.id }}">{{ color.name }}</label>
             <div class="stock-current-line">
-              <span class="stock-current-chip">خورشید <b data-stock-value="khorshid">0</b></span>
+              <span class="stock-current-chip">انبار <b data-stock-value="khorshid">0</b></span>
+              <span class="stock-current-chip">دفتر <b data-stock-value="office">0</b></span>
               <span class="stock-current-chip">خانه <b data-stock-value="home">0</b></span>
               <span class="stock-current-chip stock-total">کل <b data-stock-value="total">0</b></span>
             </div>
@@ -122,7 +127,7 @@
           <div class="col-6 col-md-3">
             <label class="form-label">برند</label>
             <select class="form-select" name="brand" id="adjust-brand">
-              {% for x in brands %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}
+              {% for x in brands %}<option value="{{ x.id }}" data-is-darma="{% if x.name == 'دارما' %}yes{% else %}no{% endif %}">{{ x.name }}</option>{% endfor %}
             </select>
           </div>
           <div class="col-6 col-md-3">
@@ -147,7 +152,8 @@
               <label class="form-label" for="adjust-{{ group.brand.id }}-{{ color.id }}">{{ color.name }}</label>
               <div class="stock-current-line">
                 <span class="stock-current-chip">خانه <b data-stock-value="home">0</b></span>
-                <span class="stock-current-chip">خورشید <b data-stock-value="khorshid">0</b></span>
+                <span class="stock-current-chip">{% if group.brand.name == 'دارما' %}انبار{% else %}خورشید{% endif %} <b data-stock-value="khorshid">0</b></span>
+                {% if group.brand.name == 'دارما' %}<span class="stock-current-chip">دفتر <b data-stock-value="office">0</b></span>{% endif %}
                 <span class="stock-current-chip stock-total">کل <b data-stock-value="total">0</b></span>
               </div>
               <div class="stock-current-selected">فعلیِ <span data-current-location-label>محل انتخابی</span>: <b data-current-location-value>0</b></div>
@@ -160,7 +166,7 @@
         </div>
         {% endfor %}
 
-        <div class="text-secondary compact-help mt-2">بالای هر فیلد، موجودی فعلی خانه، خورشید و کل را می‌بینی. «فعلیِ محل انتخابی» با تغییر برند/سایز/محل زنده عوض می‌شود. فیلد ورودی عمداً خالی می‌ماند: خالی = بدون تغییر، 0 = موجودی نهایی صفر. موجودی کل فقط جمع خانه + خورشید است و مستقیم اصلاح نمی‌شود.</div>
+        <div class="text-secondary compact-help mt-2">بالای هر فیلد، موجودی فعلی محل‌ها و کل را می‌بینی. «فعلیِ محل انتخابی» با تغییر برند/سایز/محل زنده عوض می‌شود. فیلد ورودی عمداً خالی می‌ماند: خالی = بدون تغییر، 0 = موجودی نهایی صفر. موجودی کل جمع همه محل‌های همان برند است و مستقیم اصلاح نمی‌شود.</div>
         <button class="btn btn-primary btn-sm mt-3">بررسی و پیش‌نمایش اصلاح</button>
       </form>
     </div>
@@ -170,7 +176,7 @@
 <div class="card mb-4">
   <div class="card-header">
     <div>
-      <h3 class="card-title mb-1">آخرین انتقال‌های خانه و انبار</h3>
+      <h3 class="card-title mb-1">آخرین انتقال‌های موجودی</h3>
       <div class="text-secondary compact-help">اگر تعداد یک رنگ را اشتباه ثبت کردی، همین‌جا مقدار درست را وارد و ذخیره کن. عدد ۰ یعنی حذف همان انتقال و برگرداندن اثرش با همان جهت ثبت‌شده.</div>
     </div>
   </div>
@@ -182,7 +188,7 @@
         {% for t in recent_transfers %}
         <tr>
           <td class="ltr">{{ t.date|jalali }}</td>
-          <td>{% if t.from_location.key == "home" %}از خانه به انبار{% else %}از انبار به خانه{% endif %}</td>
+          <td>از {% if t.from_location.key == "khorshid" %}انبار{% else %}{{ t.from_location.title }}{% endif %} به {% if t.to_location.key == "khorshid" %}انبار{% else %}{{ t.to_location.title }}{% endif %}</td>
           <td>{{ t.color.name }}</td>
           <td>{{ t.size.name }}</td>
           <td class="num fw-bold">{{ t.qty|groupnum }}</td>
@@ -206,7 +212,7 @@
   <div class="card-header">
     <div>
       <h3 class="card-title mb-1">آخرین گردش‌های موجودی</h3>
-      <div class="text-secondary compact-help">حذف فقط برای «اصلاح موجودی» دستی فعال است. انتقال‌های خورشید به خانه را از جدول بالاتر ویرایش کن.</div>
+      <div class="text-secondary compact-help">حذف فقط برای «اصلاح موجودی» دستی فعال است. انتقال‌ها را از جدول بالاتر ویرایش کن.</div>
     </div>
   </div>
   <div class="mobile-scroll-note">برای دیدن همه ستون‌ها جدول را بکش</div>
@@ -252,7 +258,7 @@ document.addEventListener('DOMContentLoaded',function(){
   try{snapshot=JSON.parse(snapshotNode ? snapshotNode.textContent : '{}');}catch(_e){snapshot={};}
 
   function stockFor(brandId,sizeId,colorId){
-    return snapshot[String(brandId)+':'+String(sizeId)+':'+String(colorId)] || {home:0,khorshid:0,total:0};
+    return snapshot[String(brandId)+':'+String(sizeId)+':'+String(colorId)] || {home:0,khorshid:0,office:0,total:0};
   }
 
   function paintChips(container,stock){
@@ -298,6 +304,18 @@ document.addEventListener('DOMContentLoaded',function(){
 
   function syncGroups(){
     const id=brand ? brand.value : '';
+    const isDarma=brand && brand.options[brand.selectedIndex] &&
+      brand.options[brand.selectedIndex].dataset.isDarma==='yes';
+    if(location){
+      for(const option of location.options){
+        const office=option.dataset.locationKey==='office';
+        option.hidden=office && !isDarma;
+        option.disabled=office && !isDarma;
+        if(option.dataset.locationKey==='khorshid')option.textContent=isDarma?'انبار':'خورشید';
+      }
+      if(location.options[location.selectedIndex] && location.options[location.selectedIndex].disabled)
+        location.value=[...location.options].find(option=>!option.disabled).value;
+    }
     groups.forEach(function(group){
       const visible=group.dataset.brandId===id;
       group.style.display=visible?'block':'none';
@@ -315,7 +333,7 @@ document.addEventListener('DOMContentLoaded',function(){
       const label=cell.querySelector('[data-current-location-label]');
       const value=cell.querySelector('[data-current-location-value]');
       const input=cell.querySelector('input[type="number"]');
-      const current=(loc.key==='khorshid') ? Number(stock.khorshid || 0) : Number(stock.home || 0);
+      const current=Number(stock[loc.key] || 0);
       if(label) label.textContent=loc.label;
       if(value) value.textContent=current.toLocaleString('en-US');
       if(input) input.placeholder='فعلی: '+current.toLocaleString('en-US')+' — مقدار جدید';

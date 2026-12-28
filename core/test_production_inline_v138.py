@@ -39,6 +39,7 @@ class ProductionInlineV138Tests(TestCase):
         self.white = Color.objects.create(name="سفید")
         self.home = StockLocation.objects.create(key="home", title="خانه")
         self.khorshid = StockLocation.objects.create(key="khorshid", title="خورشید")
+        self.office, _ = StockLocation.objects.get_or_create(key="office", defaults={"title": "دفتر"})
         Size.objects.bulk_create([
             Size(name=name, sort_order=i)
             for i, name in enumerate(("M", "L", "XL", "XXL", "3XL", "4XL"), start=1)
@@ -144,8 +145,8 @@ class ProductionInlineV138Tests(TestCase):
         self.assertEqual(int(self.block.output_data["pink"]["m"]), 28)
         self.assertEqual(self.block.input_data["white"]["fabric_code"], "W1")
 
-    def test_apply_home_then_khorshid_updates_only_delta_and_wage_once(self):
-        first = self._post(self._payload("apply-output", destination="home", pink_m=12))
+    def test_apply_office_then_khorshid_updates_only_delta_and_wage_once(self):
+        first = self._post(self._payload("apply-output", destination="office", pink_m=12))
         self.assertEqual(first.status_code, 200, first.content[:500])
         self.assertTrue(first.json()["ok"], first.json())
         pink = next(row for row in first.json()["rows"] if row["key"] == "pink")
@@ -153,14 +154,14 @@ class ProductionInlineV138Tests(TestCase):
         self.assertEqual(pink["applied"], 12)
         self.assertFalse(pink["dirty_stock"])
         self.assertFalse(first.json()["deletable"])
-        self.assertEqual((self._qty(self.home), self._qty(self.khorshid)), (12, 0))
+        self.assertEqual((self._qty(self.office), self._qty(self.khorshid)), (12, 0))
         self.assertEqual(InventoryMovement.objects.count(), 1)
         self.block.refresh_from_db()
         wage_first = self.block.delivery_wage
 
-        repeated = self._post(self._payload("apply-output", destination="home", pink_m=12))
+        repeated = self._post(self._payload("apply-output", destination="office", pink_m=12))
         self.assertEqual(repeated.status_code, 200, repeated.content[:500])
-        self.assertEqual((self._qty(self.home), self._qty(self.khorshid)), (12, 0))
+        self.assertEqual((self._qty(self.office), self._qty(self.khorshid)), (12, 0))
         self.assertEqual(InventoryMovement.objects.count(), 1)
         self.block.refresh_from_db()
         self.assertEqual(self.block.delivery_wage, wage_first)
@@ -168,8 +169,9 @@ class ProductionInlineV138Tests(TestCase):
         second = self._post(self._payload("apply-output", destination="khorshid", pink_m=18))
         self.assertEqual(second.status_code, 200, second.content[:500])
         self.assertTrue(second.json()["ok"], second.json())
-        self.assertEqual((self._qty(self.home), self._qty(self.khorshid)), (12, 6))
+        self.assertEqual((self._qty(self.office), self._qty(self.khorshid)), (12, 6))
         self.assertEqual(InventoryMovement.objects.count(), 2)
+        self.assertEqual(self._qty(self.home), 0)
         self.assertEqual(
             MaterialReportOutputApplied.objects.get(block=self.block, model_key="pink",
                 size_key="m").quantity, 18
@@ -181,6 +183,13 @@ class ProductionInlineV138Tests(TestCase):
         )
         self.block.refresh_from_db()
         self.assertGreater(self.block.delivery_wage, wage_first)
+
+    def test_home_is_not_a_new_darma_delivery_destination(self):
+        resp = self._post(self._payload("apply-output", destination="home", pink_m=12))
+        self.assertEqual(resp.status_code, 422)
+        self.assertEqual(self._qty(self.home), 0)
+        self.assertEqual(self._qty(self.office), 0)
+        self.assertEqual(InventoryMovement.objects.count(), 0)
 
     def test_invalid_warehouse_rolls_back_everything_and_shows_inline_error(self):
         resp = self._post(self._payload("apply-output", destination="moon", pink_m=31))

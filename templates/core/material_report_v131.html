@@ -158,7 +158,7 @@
               <td class="prod131-num prod131-remain {% if row.surplus > 0 %}is-surplus{% elif row.remaining > 0 %}is-pending{% else %}is-zero{% endif %}">{% if row.surplus > 0 %}+{{ row.surplus|groupnum }}{% else %}{{ row.remaining|groupnum }}{% endif %}</td>
               <td class="prod131-num">{{ row.unit_cost|default:'—' }}</td>
               <td>
-                {% if row.dirty_stock %}<span class="prod131-state pending" title="تحویل در این صورت ثبت شده، اما هنوز به موجودی خانه یا خورشید همگام نشده است">تحویل منتظر ثبت در انبار</span>{% endif %}
+                {% if row.dirty_stock %}<span class="prod131-state pending" title="تحویل در این صورت ثبت شده، اما هنوز به موجودی مقصد همگام نشده است">تحویل منتظر ثبت در انبار</span>{% endif %}
                 {% if row.material_applied %}<span class="prod131-mat-state is-applied">مصرف مواد اعمال‌شده</span>{% else %}<span class="prod131-mat-state is-unapplied">مصرف مواد اعمال‌نشده</span>{% endif %}
               </td>
               <td><button type="button" class="prod131-toggle" aria-expanded="false" aria-label="باز کردن جزئیات {{ row.color }} {{ row.code }}">جزئیات <span>⌄</span></button></td>
@@ -266,12 +266,16 @@
                   <h3>تحویل به کجا اضافه شود؟</h3>
                   <p>فقط اختلاف تعدادهای اعمال‌نشده این صورت ثبت می‌شود. انتخاب مقصد، تحویل‌های قبلی را جابه‌جا نمی‌کند.</p>
                   <div class="prod131-dialog-buttons">
+                    {% if editor.brand == 'دارما' %}
                     <button type="submit" class="btn btn-primary" form="{{ editor.form_id }}"
-                      name="delivery_destination" value="home"
-                      formaction="{% url 'material_block_apply_output' editor.obj.id %}">خانه</button>
-                    {% if editor.brand == 'دارما' %}<button type="submit" class="btn btn-success" form="{{ editor.form_id }}"
+                      name="delivery_destination" value="office"
+                      formaction="{% url 'material_block_apply_output' editor.obj.id %}">دفتر</button>
+                    <button type="submit" class="btn btn-success" form="{{ editor.form_id }}"
                       name="delivery_destination" value="khorshid"
-                      formaction="{% url 'material_block_apply_output' editor.obj.id %}">خورشید</button>{% endif %}
+                      formaction="{% url 'material_block_apply_output' editor.obj.id %}">انبار</button>
+                    {% else %}<button type="submit" class="btn btn-primary" form="{{ editor.form_id }}"
+                      name="delivery_destination" value="home"
+                      formaction="{% url 'material_block_apply_output' editor.obj.id %}">خانه</button>{% endif %}
                   </div>
                   <button type="button" class="btn btn-outline-light prod131-dialog-close">انصراف</button>
                 </dialog>
@@ -286,7 +290,7 @@
       <div class="prod131-no-results" id="prod131-no-results" hidden>کدی با این جست‌وجو پیدا نشد؛ رنگ یا کد دیگری وارد کن.</div>
     </div>
     <footer class="prod131-bottom">
-      <span>ذخیره اطلاعات موجودی یا مزد را تغییر نمی‌دهد؛ برای تحویل مقصد خانه یا خورشید انتخاب می‌شود. مصرف مواد فقط با دکمه همان رنگ اعمال می‌شود.</span>
+      <span>ذخیره اطلاعات موجودی یا مزد را تغییر نمی‌دهد؛ برای تحویل دارما مقصد دفتر یا انبار انتخاب می‌شود. مصرف مواد فقط با دکمه همان رنگ اعمال می‌شود.</span>
       <span>برای صورت‌های قدیمی، تاریخچه کامل در پایگاه داده دست‌نخورده می‌ماند.</span>
     </footer>
   </section>

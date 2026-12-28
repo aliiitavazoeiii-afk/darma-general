@@ -608,7 +608,7 @@ def _sync_darma_stock_costed(block, model_key, size_key, delta, destination=None
         block, model_key, size_key
     )
     destination = destination or default_destination
-    if brand.name != "دارما" or destination.key not in {StockLocation.KHORSHID, StockLocation.HOME}:
+    if brand.name != "دارما" or destination.key not in {StockLocation.KHORSHID, StockLocation.HOME, StockLocation.OFFICE}:
         raise ValueError("مسیر موجودی تولید دارما معتبر نیست.")
 
     stock, _ = StockBalance.objects.get_or_create(
@@ -722,14 +722,14 @@ def _output_destination(brand, destination_key=None):
         # Compatibility for existing internal calls and legacy tests.
         return default, default_title
     key = str(destination_key).strip()
-    allowed = {StockLocation.HOME, StockLocation.KHORSHID} if brand.name == "دارما" else {StockLocation.HOME}
+    allowed = {StockLocation.HOME, StockLocation.KHORSHID, StockLocation.OFFICE} if brand.name == "دارما" else {StockLocation.HOME}
     if key not in allowed:
-        raise ValueError("انبار مقصد مجاز نیست؛ برای دارما «خانه» یا «خورشید» را انتخاب کن.")
+        raise ValueError("انبار مقصد مجاز نیست؛ برای دارما «دفتر» یا «انبار» را انتخاب کن.")
     location = StockLocation.objects.filter(key=key).first()
     if location is None:
         raise ValueError("انبار مقصد در سیستم موجودی تعریف نشده است.")
     if brand.name == "دارما":
-        return location, "خانه دارما" if key == StockLocation.HOME else "خورشید دارما"
+        return location, {StockLocation.HOME: "خانه دارما", StockLocation.OFFICE: "دفتر دارما", StockLocation.KHORSHID: "انبار دارما"}[key]
     return location, default_title
 
 
@@ -1031,8 +1031,8 @@ def material_block_apply_output(request, block_id):
             block = MaterialReportBlock.objects.select_for_update().select_related("brand").get(id=block_id)
             _save_block_data(block, request)
             selected_key = (request.POST.get("delivery_destination") or "").strip()
-            if block.brand.name == "دارما" and selected_key not in {StockLocation.HOME, StockLocation.KHORSHID}:
-                raise ValueError("برای همگام‌سازی تحویل دارما ابتدا انبار خانه یا خورشید را انتخاب کن.")
+            if block.brand.name == "دارما" and selected_key not in {StockLocation.OFFICE, StockLocation.KHORSHID}:
+                raise ValueError("برای همگام‌سازی تحویل دارما ابتدا دفتر یا انبار را انتخاب کن.")
             if block.brand.name == "Novani" and selected_key != StockLocation.HOME:
                 raise ValueError("تحویل Novani فقط به موجودی خودش در انبار خانه افزوده می‌شود.")
             result = _sync_output(block, destination_key=selected_key)

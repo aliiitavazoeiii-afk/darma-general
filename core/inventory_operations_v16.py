@@ -51,12 +51,9 @@ def _update_transfer_qty(*, transfer_id, target_qty):
         raise ValueError("ویرایش انتقال این بخش فقط برای دارما فعال است.")
     if (
         (transfer.from_location.key, transfer.to_location.key)
-        not in {
-            (StockLocation.KHORSHID, StockLocation.HOME),
-            (StockLocation.HOME, StockLocation.KHORSHID),
-        }
+        not in set(transfer_v123.DIRECTIONS.values())
     ):
-        raise ValueError("فقط انتقال بین انبار و خانه از این بخش قابل ویرایش است.")
+        raise ValueError("فقط انتقال بین خانه، دفتر و انبار از این بخش قابل ویرایش است.")
 
     try:
         target_qty = int(target_qty)
@@ -116,20 +113,22 @@ def _update_transfer_qty(*, transfer_id, target_qty):
         location=transfer.to_location,
         defaults={"qty": 0},
     )
-    source_balance = StockBalance.objects.select_for_update().get(pk=source_balance.pk)
-    destination_balance = StockBalance.objects.select_for_update().get(pk=destination_balance.pk)
+    locked_balances = {row.pk: row for row in StockBalance.objects.select_for_update()
+                       .filter(pk__in=[source_balance.pk, destination_balance.pk]).order_by("location_id")}
+    source_balance = locked_balances[source_balance.pk]
+    destination_balance = locked_balances[destination_balance.pk]
 
     difference = target_qty - old_qty
     if difference > 0 and int(source_balance.qty or 0) < difference:
         raise ValueError(
-            f"برای افزایش این انتقال، موجودی خورشید کافی نیست. "
-            f"برای اصلاح {difference} عدد دیگر لازم است ولی موجودی فعلی خورشید "
+            f"برای افزایش این انتقال، موجودی مبدأ کافی نیست. "
+            f"برای اصلاح {difference} عدد دیگر لازم است ولی موجودی فعلی مبدأ "
             f"{int(source_balance.qty or 0)} عدد است."
         )
 
     # V123: reducing a HOUSE -> WAREHOUSE transfer must not create
     # negative physical warehouse inventory if those goods have since moved.
-    if (difference < 0 and transfer.to_location.key == StockLocation.KHORSHID
+    if (difference < 0 and transfer.to_location.key in {StockLocation.KHORSHID, StockLocation.OFFICE}
             and int(destination_balance.qty or 0) < -difference):
         raise ValueError("امکان کاهش این انتقال نیست؛ موجودی فعلی انبار برای برگشت کافی نیست.")
 
@@ -196,7 +195,6 @@ def inventory_operations(request):
     # and atomic transfer+snapshot+response semantics. No double posting.
     if (
         request.method == "POST"
-        and transfer_v123._ajax(request)
         and request.POST.get("action") == "transfer"
     ):
         return transfer_v123.inventory_transfer_direction(request)
@@ -254,10 +252,12 @@ def inventory_operations(request):
             elif action == "adjust":
                 location_id = request.POST.get("location")
                 if brand.name == "Novani":
+                    if StockLocation.objects.filter(pk=location_id, key=StockLocation.OFFICE).exists():
+                        raise ValueError("محل موجودی معتبر نیست.")
                     location = StockLocation.objects.get(key=StockLocation.HOME)
                 else:
                     location = StockLocation.objects.filter(id=location_id).first()
-                    if not location:
+                    if not location or (location.key == StockLocation.OFFICE and brand.name != "دارما"):
                         raise ValueError("محل موجودی معتبر نیست.")
 
                 brand_colors = list(colors_for_brand(brand))
@@ -315,8 +315,8 @@ def inventory_operations(request):
         StockTransfer.objects.filter(
             applied=True,
             brand__name="دارما",
-            from_location__key__in=[StockLocation.KHORSHID, StockLocation.HOME],
-            to_location__key__in=[StockLocation.KHORSHID, StockLocation.HOME],
+            from_location__key__in=[StockLocation.KHORSHID, StockLocation.HOME, StockLocation.OFFICE],
+            to_location__key__in=[StockLocation.KHORSHID, StockLocation.HOME, StockLocation.OFFICE],
         )
         .select_related("brand", "size", "color", "from_location", "to_location")
         .order_by("-id")[:50]

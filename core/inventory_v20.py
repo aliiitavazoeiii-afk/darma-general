@@ -106,6 +106,18 @@ def inventory(request):
         brand = next((b for b in brands if b.name == "دارما"), None) or (brands[0] if brands else None)
 
     sizes = _sizes_for_brand(brand)
+    is_darma = bool(brand and brand.name == "دارما")
+    locations = [(StockLocation.HOME, "خانه"), (StockLocation.OFFICE, "دفتر"),
+                 (StockLocation.KHORSHID, "انبار")]
+    selected_location = request.GET.get("location", "") if is_darma else ""
+    if selected_location not in dict(locations):
+        selected_location = ""
+    location_totals = dict.fromkeys(dict(locations), 0)
+    if is_darma:
+        # Keep legacy nonstandard sizes with real balances in the grand total.
+        extra_sizes = Size.objects.filter(pk__in=StockBalance.objects.filter(brand=brand)
+            .exclude(qty=0).values("size_id")).exclude(pk__in=[s.pk for s in sizes])
+        sizes += list(extra_sizes)
     rows = []
     size_summaries = [{"size": size, "qty": 0, "value": 0} for size in sizes]
     grand_qty = 0
@@ -115,6 +127,12 @@ def inventory(request):
 
     if brand and brand.id in brand_ids:
         colors = colors_for_brand(brand)
+        if is_darma:
+            # Even an inactive color must count while physical stock remains.
+            active_ids = list(colors.values_list("pk", flat=True))
+            stock_ids = list(StockBalance.objects.filter(brand=brand).exclude(qty=0)
+                             .values_list("color_id", flat=True))
+            colors = Color.objects.filter(pk__in=set(active_ids + stock_ids)).order_by("id")
         color_ids = list(colors.values_list("id", flat=True))
         # Darma and Novani each have one central accounting cost. Keep the legacy
         # color/size map only for brands whose valuation still depends on it.
@@ -131,11 +149,21 @@ def inventory(request):
             alert_exempt = _inventory_alert_exempt(color.name)
             for index, size in enumerate(sizes):
                 qs = StockBalance.objects.filter(brand=brand, size=size, color=color)
-                home = int(qs.filter(location__key=StockLocation.HOME).aggregate(v=Sum("qty"))["v"] or 0)
-                kh = int(qs.filter(location__key=StockLocation.KHORSHID).aggregate(v=Sum("qty"))["v"] or 0)
-                if brand.name == "Novani":
-                    kh = 0
-                total = home + kh
+                if is_darma:
+                    by_location = {row["location__key"]: int(row["qty"] or 0)
+                                   for row in qs.values("location__key").annotate(qty=Sum("qty"))}
+                    home = by_location.get(StockLocation.HOME, 0)
+                    kh = by_location.get(StockLocation.KHORSHID, 0)
+                    for key in location_totals:
+                        location_totals[key] += by_location.get(key, 0)
+                    # No location filter in the grand total; count each balance once.
+                    total = by_location.get(selected_location, 0) if selected_location else sum(by_location.values())
+                else:
+                    home = int(qs.filter(location__key=StockLocation.HOME).aggregate(v=Sum("qty"))["v"] or 0)
+                    kh = int(qs.filter(location__key=StockLocation.KHORSHID).aggregate(v=Sum("qty"))["v"] or 0)
+                    if brand.name == "Novani":
+                        kh = 0
+                    total = home + kh
                 unit_cost = _inventory_unit_cost(
                     brand,
                     size,
@@ -180,6 +208,11 @@ def inventory(request):
         "darma_current_cost": darma_current_cost,
         "novani_current_cost": novani_current_cost,
         "single_table": bool(brand and brand.name == "Novani"),
+        "is_darma": is_darma,
+        "location_cards": [{"key": key, "title": title, "qty": location_totals[key]}
+                           for key, title in locations] if is_darma else [],
+        "selected_location": selected_location,
+        "selected_location_title": dict(locations).get(selected_location, ""),
     })
 
 
@@ -211,6 +244,7 @@ def add_color_model(request):
         color.save()
         home = StockLocation.objects.get(key=StockLocation.HOME)
         khorshid = StockLocation.objects.filter(key=StockLocation.KHORSHID).first()
+        office = StockLocation.objects.filter(key=StockLocation.OFFICE).first() if brand.name == "دارما" else None
         for size in _sizes_for_brand(brand):
             StockBalance.objects.get_or_create(
                 brand=brand,
@@ -226,6 +260,10 @@ def add_color_model(request):
                     color=color,
                     location=khorshid,
                     defaults={"qty": 0},
+                )
+            if office:
+                StockBalance.objects.get_or_create(
+                    brand=brand, size=size, color=color, location=office, defaults={"qty": 0}
                 )
             if brand.name not in {"دارما", "Novani"}:
                 InventoryModelCost.objects.update_or_create(

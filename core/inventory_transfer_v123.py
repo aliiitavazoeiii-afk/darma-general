@@ -54,6 +54,10 @@ def transfer_ajax_auth(view):
 DIRECTIONS = {
     "warehouse_to_home": (StockLocation.KHORSHID, StockLocation.HOME),
     "home_to_warehouse": (StockLocation.HOME, StockLocation.KHORSHID),
+    "warehouse_to_office": (StockLocation.KHORSHID, StockLocation.OFFICE),
+    "office_to_warehouse": (StockLocation.OFFICE, StockLocation.KHORSHID),
+    "home_to_office": (StockLocation.HOME, StockLocation.OFFICE),
+    "office_to_home": (StockLocation.OFFICE, StockLocation.HOME),
 }
 
 
@@ -86,15 +90,19 @@ def transfer(*, when, brand, size, direction, quantities):
     target = StockLocation.objects.get(key=to_key)
     if source.pk == target.pk:
         raise ValueError("مبدأ و مقصد نمی‌توانند یکسان باشند.")
-    # Lock all SOURCE rows first, then verify the whole batch. No partial
-    # transfers on shortage, and no negative physical source is permitted.
+    # Lock both endpoints in identical order for opposite simultaneous routes.
+    quantities = list(quantities)
+    if not quantities or any(int(qty) <= 0 for _, qty in quantities):
+        raise ValueError("تعداد انتقال باید مثبت باشد.")
+    if len({color.pk for color, _ in quantities}) != len(quantities):
+        raise ValueError("رنگ تکراری در انتقال معتبر نیست.")
     for color, qty in sorted(quantities, key=lambda x: x[0].pk):
-        StockBalance.objects.get_or_create(
-            brand=brand, color=color, size=size, location=source, defaults={"qty": 0}
-        )
-        stock = StockBalance.objects.select_for_update().get(
-            brand=brand, color=color, size=size, location=source
-        )
+        locked = {}
+        for location in sorted((source, target), key=lambda loc: loc.pk):
+            balance, _ = StockBalance.objects.get_or_create(
+                brand=brand, color=color, size=size, location=location, defaults={"qty": 0})
+            locked[location.pk] = StockBalance.objects.select_for_update().get(pk=balance.pk)
+        stock = locked[source.pk]
         if int(stock.qty or 0) < qty:
             raise ValueError(
                 f"موجودی مبدأ برای {color.name} سایز {size.name} کافی نیست؛ "
@@ -129,9 +137,9 @@ def inventory_transfer_direction(request):
                 when=_date(request.POST.get("date")), brand=brand, size=size,
                 direction=direction, quantities=colors,
             )
-            source_label, destination_label = (
-                ("خانه", "انبار") if direction == "home_to_warehouse" else ("انبار", "خانه")
-            )
+            labels = {StockLocation.HOME: "خانه", StockLocation.KHORSHID: "انبار",
+                      StockLocation.OFFICE: "دفتر"}
+            source_label, destination_label = (labels[key] for key in DIRECTIONS[direction])
             message = (
                 f"انتقال {source_label} به {destination_label} ثبت شد: "
                 f"{result['total']} عدد از {result['count']} رنگ."

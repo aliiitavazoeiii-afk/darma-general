@@ -46,9 +46,11 @@ def _stock_snapshot_for_operations(brands):
     """Read-only stock snapshot for the operations UI.
 
     The snapshot mirrors the inventory page definition of total stock:
-    HOME + KHORSHID. It is presentation data only and never writes balances.
+    all Darma locations, with legacy behavior for the other brands.
+    It is presentation data only and never writes balances.
     """
     brand_ids = list(brands.values_list("id", flat=True))
+    darma_ids = set(brands.filter(name="دارما").values_list("id", flat=True))
     snapshot = {}
     balances = (
         StockBalance.objects.filter(brand_id__in=brand_ids)
@@ -56,17 +58,18 @@ def _stock_snapshot_for_operations(brands):
         .only("brand_id", "size_id", "color_id", "qty", "location__key")
     )
     for balance in balances:
-        if balance.location.key not in {StockLocation.HOME, StockLocation.KHORSHID}:
+        is_darma = balance.brand_id in darma_ids
+        loc = balance.location.key
+        if not is_darma and loc not in {StockLocation.HOME, StockLocation.KHORSHID}:
             continue
         key = f"{balance.brand_id}:{balance.size_id}:{balance.color_id}"
         row = snapshot.setdefault(key, {"home": 0, "khorshid": 0, "total": 0})
-        if balance.location.key == StockLocation.HOME:
-            row["home"] += int(balance.qty or 0)
-        elif balance.location.key == StockLocation.KHORSHID:
-            row["khorshid"] += int(balance.qty or 0)
-
-    for row in snapshot.values():
-        row["total"] = int(row["home"]) + int(row["khorshid"])
+        if is_darma:
+            row.setdefault("office", 0)
+        qty = int(balance.qty or 0)
+        if loc in row and loc != "total":
+            row[loc] += qty
+        row["total"] += qty
     return snapshot
 
 

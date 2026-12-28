@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /opt/darma-general
+base=03fdd4e72b1f94db6b1522efc06f3fcdd25d26
+git fetch origin feat/v175-darma-office
+target=$(git rev-parse FETCH_HEAD)
+old=$(git rev-parse HEAD)
+original_branch=$(git symbolic-ref --quiet --short HEAD || true)
+echo "CURRENT $old TARGET $target"
+if [[ "$old" != "$base" && "$old" != "$target" ]]; then
+    echo "STOP: unexpected running commit; no code or database changed"
+    exit 1
+fi
+git merge-base --is-ancestor "$base" "$target"
+git -c core.fileMode=false diff --quiet HEAD -- . ':(exclude)Caddyfile' && git diff --cached --quiet || {
+    echo 'STOP: local changes outside Caddyfile or staged changes'; exit 1;
+}
+git diff --quiet "$old" "$target" -- Caddyfile
+docker compose exec -T web python manage.py migrate --check
+umask 077
+mkdir -p /var/backups/darma
+backup="/var/backups/darma/pre-office175-$(date +%Y%m%d-%H%M%S).dump"
+docker compose exec -T db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$backup"
+docker compose exec -T db pg_restore -l < "$backup" >/dev/null
+echo "BACKUP $backup"
+rollback() {
+    trap - ERR
+    echo 'STOP: restoring previous web code; database backup is NOT restored.'
+    if [[ -n "$original_branch" ]]; then git switch "$original_branch"; else git switch --detach "$old"; fi
+    docker compose up -d --no-deps --build web
+    exit 1
+}
+trap rollback ERR
+if [[ "$old" != "$target" ]]; then
+    git switch -c "deploy/office175-$(date +%Y%m%d-%H%M%S)"
+    git merge --ff-only "$target"
+fi
+docker compose build web
+docker compose run --rm --no-deps --entrypoint python web manage.py check
+# A uniquely named empty test database: skip legacy catalog-dependent data
+# migrations, not any of these regression tests. No test writes to live DB.
+docker compose run --rm --no-deps --entrypoint python web manage.py shell -c '
+from uuid import uuid4
+from django.conf import settings
+from django.db import connections
+from django.core.management import call_command
+db=connections["default"].settings_dict
+name="test_darma175_"+uuid4().hex[:16]
+assert name != db["NAME"] and len(settings.DATABASES)==1
+db["TEST"]["NAME"]=name
+db["TEST"]["MIGRATE"]=False
+settings.DATABASES["default"]["TEST"].update(db["TEST"])
+print("ISOLATED_TEST_DATABASE",name)
+call_command("test","core.test_darma_office_v175","core.test_production_inline_v138",
+ "core.test_production_workspace_v131.ProductionWorkspaceV131Tests.test_page_is_read_only_and_contains_complete_linked_form",
+ "core.test_digikala_tariff_v174",interactive=False,verbosity=2)
+'
+# Prevent concurrent stock edits during the before/after check and migration.
+docker compose stop web
+snapshot() {
+    docker compose run --rm --no-deps --entrypoint python web manage.py shell -c '
+from hashlib import sha256
+import json
+from core.models import StockBalance, InventoryMovement
+from core.inventory_valuation_v17 import finished_inventory_value_v17
+rows=list(StockBalance.objects.order_by("pk").values_list("pk","brand_id","size_id","color_id","location_id","qty"))
+print("OFFICE175_SNAPSHOT",json.dumps({"rows":len(rows),"qty":sum(r[-1] for r in rows),"hash":sha256(repr(rows).encode()).hexdigest(),"value":finished_inventory_value_v17(),"moves":InventoryMovement.objects.count()},sort_keys=True))
+' | grep '^OFFICE175_SNAPSHOT '
+}
+before=$(snapshot)
+echo "BEFORE $before"
+docker compose run --rm --no-deps --entrypoint python web manage.py migrate --noinput
+docker compose run --rm --no-deps --entrypoint python web manage.py migrate --check
+after=$(snapshot)
+echo "AFTER $after"
+test "$before" = "$after"
+docker compose run --rm --no-deps --entrypoint python web manage.py shell -c '
+from core.models import StockLocation, StockBalance
+from django.db.models import Sum
+from core.finance import digikala_tariff_v174_start
+from django.template.loader import get_template
+for name in ("core/inventory_v19.html","core/inventory_operations.html","core/material_report_v131.html","core/inventory_history_v157.html"):
+    get_template(name)
+assert StockLocation.objects.filter(key="office").exists()
+assert digikala_tariff_v174_start() is not None, "V174 tariff not active"
+rows=list(StockBalance.objects.filter(brand__name="دارما").values("location__key").annotate(qty=Sum("qty")))
+print("DARMA_LOCATIONS",rows)
+print("TARIFF_ACTIVE_FROM",digikala_tariff_v174_start())
+'
+docker compose up -d --no-deps web
+healthy=0
+for n in {1..30}; do
+    if docker compose exec -T web python -c 'import http.client as h; c=h.HTTPConnection("127.0.0.1",8000,timeout=3); c.request("GET","/inventory/stock/",headers={"Host":"gozaresh.filmjadiid.ir","X-Forwarded-Proto":"https"}); assert c.getresponse().status in (200,301,302)' 2>/dev/null; then healthy=1; break; fi
+    sleep 2
+done
+test "$healthy" = 1
+trap - ERR
+echo "===== DARMA V175 SUCCESS $(git rev-parse HEAD) ====="

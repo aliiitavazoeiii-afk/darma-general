@@ -120,7 +120,7 @@ class ProductionWorkspaceV131Tests(TestCase):
             "P8", "W1", "کل برش", "in_pink_fabric_code", "in_white_fabric_code",
             'name="out_pink_m_1"', 'name="out_pink_m_2"', 'name="out_pink_m_3"',
             'name="out_pink_4xl_3"', 'name="out_white_m_1"',
-            'name="delivery_destination"', 'value="home"', 'value="khorshid"',
+            'name="delivery_destination"', 'value="office"', 'value="khorshid"',
             'form="material-form-', "اعمال مصرف همین رنگ", "فقط ذخیره اطلاعات",
         ):
             self.assertIn(item, page, item)

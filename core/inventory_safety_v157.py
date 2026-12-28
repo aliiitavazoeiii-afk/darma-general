@@ -46,7 +46,7 @@ def confirm(request):
     brand = Brand.objects.get(pk=data["brand"], active=True, name__in=v15.INVENTORY_BRANDS)
     size = Size.objects.get(pk=data["size"])
     location = StockLocation.objects.get(pk=data["location"])
-    if brand.name == "Novani" and location.key != StockLocation.HOME:
+    if (brand.name == "Novani" and location.key != StockLocation.HOME) or (brand.name != "دارما" and location.key == StockLocation.OFFICE):
         raise ValueError("محل موجودی نامعتبر است.")
     allowed = set(colors_for_brand(brand).values_list("pk", flat=True))
     targets = []

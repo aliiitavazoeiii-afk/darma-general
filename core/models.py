@@ -58,7 +58,8 @@ class ProductSize(models.Model):
 class StockLocation(models.Model):
     HOME = "home"
     KHORSHID = "khorshid"
-    key = models.CharField(max_length=20, choices=[(HOME, "خانه"), (KHORSHID, "خورشید")], unique=True)
+    OFFICE = "office"
+    key = models.CharField(max_length=20, choices=[(HOME, "خانه"), (KHORSHID, "خورشید"), (OFFICE, "دفتر")], unique=True)
     title = models.CharField(max_length=50)
     def __str__(self): return self.title
 
