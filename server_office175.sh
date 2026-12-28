@@ -27,9 +27,10 @@ rollback() {
     trap - ERR
     echo 'STOP: restoring previous web code; database backup is NOT restored.'
     if [[ -n "$original_branch" ]]; then git switch "$original_branch"; else git switch --detach "$old"; fi
-    docker compose up -d --no-deps --build web
+    if [[ "$web_stopped" == 1 ]]; then docker compose up -d --no-deps --build web; else docker compose build web; fi
     exit 1
 }
+web_stopped=0
 trap rollback ERR
 if [[ "$old" != "$target" ]]; then
     git switch -c "deploy/office175-$(date +%Y%m%d-%H%M%S)"
@@ -40,6 +41,12 @@ docker compose run --rm --no-deps --entrypoint python web manage.py check
 # A uniquely named empty test database: skip legacy catalog-dependent data
 # migrations, not any of these regression tests. No test writes to live DB.
 docker compose run --rm --no-deps --entrypoint python web manage.py shell -c '
+# This one-off container bypasses entrypoint.sh. Build its own manifest
+# before the test client renders any page, as in the production container.
+import subprocess, sys
+subprocess.run([sys.executable, "manage.py", "collectstatic", "--noinput", "--verbosity", "0"], check=True)
+from django.contrib.staticfiles.storage import staticfiles_storage
+print("STATIC_READY", staticfiles_storage.url("core/darma-favicon-v135.svg"))
 from uuid import uuid4
 from django.conf import settings
 from django.db import connections
@@ -56,6 +63,7 @@ call_command("test","core.test_darma_office_v175","core.test_production_inline_v
  "core.test_digikala_tariff_v174",interactive=False,verbosity=2)
 '
 # Prevent concurrent stock edits during the before/after check and migration.
+web_stopped=1
 docker compose stop web
 snapshot() {
     docker compose run --rm --no-deps --entrypoint python web manage.py shell -c '
