@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 from . import inventory_operations_v15 as v15
 from . import inventory_safety_v157 as safety_v157
 from . import inventory_transfer_v123 as transfer_v123
-from .brand_colors import colors_for_brand
+from .brand_colors import colors_for_brand, norm
 from .dateutils import format_jalali
 from .models import (
     Brand,
@@ -186,6 +186,14 @@ def inventory_transfer_update(request, transfer_id):
     return redirect("inventory_operations")
 
 
+def _form_colors(brand):
+    colors = colors_for_brand(brand)
+    if brand.name != "دارما":
+        return list(colors)
+    return [c for c in colors if norm(c.name).replace("-", "") not in
+            {"راهراهسرمهای", "سرمهایراهراه"}]
+
+
 @transfer_v123.transfer_ajax_auth
 @login_required
 def inventory_operations(request):
@@ -204,9 +212,9 @@ def inventory_operations(request):
     sizes = Size.objects.all()
     locations = StockLocation.objects.all()
     darma = transfer_brands.first()
-    transfer_colors = colors_for_brand(darma) if darma else Color.objects.none()
+    transfer_colors = _form_colors(darma) if darma else Color.objects.none()
     adjustment_groups = [
-        {"brand": brand, "colors": list(colors_for_brand(brand))}
+        {"brand": brand, "colors": _form_colors(brand)}
         for brand in brands
     ]
 

@@ -7,7 +7,7 @@ target=$(git rev-parse FETCH_HEAD)
 old=$(git rev-parse HEAD)
 original_branch=$(git symbolic-ref --quiet --short HEAD || true)
 echo "CURRENT $old TARGET $target"
-if [[ "$old" != "$base" && "$old" != "$target" && "$old" != "724336cae9fa649f0d9476f65bbb74952a2a2736" ]]; then
+if [[ "$old" != "eef25beb909d4ce2140d44428f370b2a0d114f4e" && "$old" != "$base" && "$old" != "$target" && "$old" != "724336cae9fa649f0d9476f65bbb74952a2a2736" ]]; then
     echo "STOP: unexpected running commit; no code or database changed"
     exit 1
 fi

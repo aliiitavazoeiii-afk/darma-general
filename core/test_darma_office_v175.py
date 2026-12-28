@@ -37,6 +37,22 @@ class DarmaOfficeTests(TestCase):
     def inventory(self, brand=None, **params):
         return self.client.get(reverse("inventory_stock"), {"brand": (brand or self.darma).pk, **params})
 
+    def test_navy_stripe_omitted_from_darma_forms_only(self):
+        navy = Color.objects.create(name="راه راه سرمه‌ای")
+        plain = Color.objects.create(name="راه راه")
+        for brand in (self.darma, self.takvin, self.novani):
+            for color in (navy, plain):
+                StockBalance.objects.create(brand=brand, size=self.size, color=color,
+                                            location=self.home, qty=4)
+        page = self.client.get(reverse("inventory_operations"))
+        self.assertNotContains(page, f'id="transfer-color-{navy.pk}"')
+        self.assertContains(page, f'id="transfer-color-{plain.pk}"')
+        self.assertNotContains(page, f'id="adjust-{self.darma.pk}-{navy.pk}"')
+        self.assertContains(page, f'id="adjust-{self.darma.pk}-{plain.pk}"')
+        for brand in (self.takvin, self.novani):
+            self.assertContains(page, f'id="adjust-{brand.pk}-{navy.pk}"')
+        self.assertEqual(self.inventory().context["grand_qty"], 88)
+
     def test_darma_display_order_keeps_hidden_stock_in_every_total(self):
         names = ["زرد", "برعکس سفید", "خرسی آبی", "راه راه", "طوسی", "راه راه سرمه‌ای",
                  "کبریتی مشکی", "پلنگی", "راه راه قرمز", "خرسی صورتی", "برعکس مشکی"]
