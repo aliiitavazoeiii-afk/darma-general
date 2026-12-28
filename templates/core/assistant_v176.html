@@ -1,0 +1,47 @@
+{% extends 'base.html' %}{% load jalali %}
+{% block title %}دستیار | دارما{% endblock %}
+{% block content %}
+{% include 'core/_mobile_shell.html' %}
+<style>
+.da176{max-width:1020px;margin:auto}.da176 .da-head,.da176 .da-line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.da176 .da-item{padding:16px 20px;border-top:1px solid rgba(147,175,201,.14)}.da176 .da-item:first-child{border:0}
+.da176 summary{cursor:pointer;padding:14px 18px;font-weight:700}.da176 .da-sub{font-size:.84rem;line-height:1.95;color:#aabed2}
+.da176 .da-due{color:#ffc464}.da176 .da-hot{color:#ff9191}.da176 .da-tag{display:inline-block;margin:7px 0 3px 6px;padding:4px 10px;border-radius:10px;font-size:.86rem;background:rgba(127,170,215,.10)}
+.da176 .da-action{color:#8ce5c5}.da176 .da-action:hover{text-decoration:underline}.da176 .da-item p{margin:5px 0 0}
+</style>
+<div class="da176">
+<div class="da-head mb-4"><h1 class="page-title mb-0">دستیار</h1><span class="da-sub">{{ today_j }}{% if checked %} · بررسی خودکار {{ checked }}{% endif %}</span></div>
+{% if not has_demand %}<div class="card da-item mb-3">برای تخمین مصرف رنگ و سایز، فروش عادی با ریز رنگ کافی ثبت نشده است.</div>{% endif %}
+<h3 class="card-title mb-2">اولویت تولید و تأمین</h3>
+<section class="card mb-3">
+{% for row in risks %}
+{% if forloop.counter == 6 %}<details><summary>بقیه رنگ‌ها</summary>{% endif %}
+<article class="da-item">
+<div class="da-line"><strong>{{ row.color }}</strong><a class="da-action" href="{% if row.left or row.tailor %}{% url 'material_report' %}{% else %}{% url 'inventory_materials' %}{% endif %}">{{ row.action }} ‹</a></div>
+{% for item in row.items %}<span class="da-tag"><bdi>{{ item.size }}</bdi> · <span class="{% if item.due <= 1 %}da-hot{% else %}da-due{% endif %}">{{ item.deadline }}</span> · موجودی <bdi>{{ item.qty }}</bdi> · تأمین {{ item.need }} عدد برای هفته</span>{% endfor %}
+{% if row.left %}<p>از خیاط سایزهای بالا را پیگیری کن. {% for lot in row.lots|slice:":2" %}<bdi>{{ lot.code }}</bdi>، ماندهٔ برش {{ lot.left }} عدد <span class="da-sub">({{ lot.date }})</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+{% if row.lots|length > 2 %}<details><summary>سایر صورت‌های باز</summary>{% for lot in row.lots|slice:"2:" %}<div class="da-sub">{{ lot.code }} · {{ lot.left }} عدد · {{ lot.date }}</div>{% endfor %}</details>{% endif %}
+<p class="da-sub">سایز ماندهٔ برش مشخص نیست.{% if row.short %} حتی با تحویل همهٔ برش‌ها، {{ row.short }} عدد دیگر لازم است.{% endif %}</p>{% endif %}
+{% if row.short %}<p>{% if row.tailor %}برای برش با خیاط هماهنگ کن. حدود {{ row.tailor|floatformat:2 }} کیلو پارچه نزد خیاط ثبت شده.
+{% elif row.store or row.depot %}پارچه را به خیاط برسان. {% if row.store %}انبار {{ row.store|floatformat:2 }} کیلو{% endif %} {% if row.depot %}دپو {{ row.depot|floatformat:2 }} کیلو{% endif %}
+{% elif row.check %}قبل از خرید، وضعیت صورت‌های ثبت‌شده و مصرف پارچه را بررسی کن.
+{% else %}پارچهٔ آزاد با این نام در انبار، دپو یا نزد خیاط پیدا نشد. اگر موجودی صحیح است، برای خرید اقدام کن.{% endif %}</p>{% endif %}
+</article>
+{% if forloop.last and forloop.counter >= 6 %}</details>{% endif %}
+{% empty %}<div class="da-item">{% if has_demand %}در هفت روز آینده برای رنگ‌های دارای سابقهٔ مصرف، کسری پیش‌بینی نشده.{% else %}فعلاً پیشنهادی برای تولید ندارم.{% endif %}</div>{% endfor %}
+</section>
+<h3 class="card-title mb-2">سفارش کش</h3>
+<section class="card mb-3">
+{% for r in alerts|slice:":3" %}<div class="da-item da-line"><strong>{{ r.label }} · {{ r.width }} میلی‌متر</strong><span class="da-due">{{ r.kg|floatformat:2 }} کیلو · امروز سفارش بده</span></div>{% empty %}
+{% if elastic.0.when %}<div class="da-item">نزدیک‌ترین سفارش پیشنهادی، کش {{ elastic.0.label }} {{ elastic.0.width }} میلی‌متری در {{ elastic.0.when }}</div>{% endif %}{% endfor %}
+{% if missing_elastic %}<div class="da-item da-sub">برای کش {{ missing_elastic|join:" و " }} میلی‌متری سابقهٔ مصرف کافی برای تعیین تاریخ سفارش ندارم.</div>{% endif %}
+{% if elastic %}<details><summary>موجودی و زمان سفارش همهٔ کش‌ها</summary>{% for r in elastic %}<div class="da-line da-item"><span>{{ r.label }} · {{ r.width }} میلی‌متر · {{ r.kg|floatformat:2 }} کیلو</span><span>{% if r.when %}حدود {{ r.days }} روز باقی مانده · سفارش {{ r.when }}{% else %}زمان سفارش نامشخص{% endif %}</span></div>{% endfor %}</details>{% endif %}
+</section>
+<details class="card mb-3"><summary>میانگین روزانهٔ فروش هر پک</summary>
+<div class="table-responsive"><table class="table table-vcenter"><thead><tr><th>کد</th><th>تخمین روزانه</th><th>میانگین عادی کل دوره</th><th>جمع آذر ۱۴۰۵</th></tr></thead><tbody>
+{% for code,rate,avg,promo in packs %}<tr><td><bdi>{{ code }}</bdi></td><td>{{ rate|floatformat:1 }}</td><td>{{ avg|floatformat:1 }}</td><td>{{ promo|groupnum }}</td></tr>{% empty %}<tr><td colspan="4">هنوز فروش روز کامل ثبت نشده.</td></tr>{% endfor %}</tbody></table></div></details>
+<details class="card"><summary>مبنای پیشنهادها</summary><div class="da-item da-sub">
+موجودی خانه، دفتر و انبار با هم حساب می‌شود. تعداد تأمین یعنی تعداد اضافه برای پوشش هفت روز با توجه به موجودی فعلی. مصرف رنگ و سایز از برداشت‌های ثبت‌شدهٔ دارما، انبارش، دیا و تپسی برآورد می‌شود. فروش پک‌ها شامل دارما، انبارش و تپسی است.
+<br>تا دیروز {{ count }} روز عادی از شروع سابقه بررسی شد. آذر ۱۴۰۵ به دلیل بلک‌فرایدی جداست. ۷۵٪ وزن برای ۲۸ روز عادی اخیر و ۲۵٪ برای کل دوره است. روزهای بدون ثبت، صفر حساب شده‌اند. برای موارد بدون مصرف اخیر پیش‌بینی انجام نمی‌شود.
+<br>تاریخ سفارش کش براساس مصرف ثبت‌شده در صورت‌های تولید طی حداکثر ۹۰ روز عادی و {{ lead }} روز فرصت تأمین است. موجودی مواد را قبل از خرید بررسی کن. سفارش‌های باز دیجی‌کالا در این برآورد لحاظ نشده‌اند.
+</div></details></div>{% endblock %}

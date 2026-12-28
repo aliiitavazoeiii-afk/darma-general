@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Darma inventory and materials review
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/darma-general
+ExecStart=/usr/bin/docker compose exec -T web python manage.py assistant_daily
+Restart=on-failure
+RestartSec=5min

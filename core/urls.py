@@ -2,6 +2,7 @@ from django.urls import path
 from .supply_views_v81 import supply
 
 from . import (
+    assistant_v176,
     business_receipts_v64,
     business_tools_v14,
     business_tools_v21,
@@ -60,6 +61,7 @@ from . import (
 )
 
 urlpatterns = [
+    path("assistant/", assistant_v176.assistant, name="assistant_v176"),
     path("digikala/supply/", supply, name="supply81"),
     path("control-room/", control_room_v156.control_room, name="control_room"),
     path("", excel_dashboard_v89.dashboard, name="dashboard"),
@@ -179,4 +181,3 @@ urlpatterns = [
     path("settings/finance/", views.settings_finance, name="settings_finance"),
     path("settings/rules/", product_center_v93.settings_rules_compat, name="settings_rules"),
 ]
-
