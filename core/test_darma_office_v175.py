@@ -98,7 +98,9 @@ class DarmaOfficeTests(TestCase):
             "date": format_jalali(date(2026, 12, 28)), "location": self.office.pk,
             f"target_{self.darma.pk}_{self.color.pk}": 25,
         })
-        self.assertEqual(r.status_code, 200)
+        if r.status_code != 200:
+            from django.contrib.messages import get_messages
+            self.fail(f"Preview HTTP {r.status_code}: {[str(m) for m in get_messages(r.wsgi_request)]}")
         self.assertEqual(self.stock(self.office), 20)
         token = r.context["token"]
         self.assertEqual(self.client.post(reverse("inventory_operations"), {
