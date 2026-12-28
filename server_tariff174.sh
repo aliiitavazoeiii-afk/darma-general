@@ -38,12 +38,35 @@ rollback() {
 trap rollback ERR
 if ! git diff --quiet "$old" "$target" -- "${paths[@]}"; then
     git switch -c "deploy/tariff174-$(date +%Y%m%d-%H%M%S)"
-    git cherry-pick "$base..$target"
+    if [[ "$old" == "$base" ]]; then
+        git merge --ff-only "$target"
+    else
+        GIT_COMMITTER_NAME="${GIT_COMMITTER_NAME:-Darma Deploy}" \
+        GIT_COMMITTER_EMAIL="${GIT_COMMITTER_EMAIL:-deploy@darma.local}" \
+        git cherry-pick "$base..$target"
+    fi
 fi
 docker compose build web
 docker compose run --rm --no-deps --entrypoint python web manage.py migrate --check
 docker compose run --rm --no-deps --entrypoint python web manage.py check
-docker compose run --rm --no-deps --entrypoint python web manage.py test core.test_digikala_tariff_v174 --noinput
+# Fresh test schemas must not execute historical data migrations, which assume
+# the production catalog has already been seeded. The regular migrate --check
+# above still verifies the actual live schema; all regression tests run in a
+# separate, uniquely named PostgreSQL database built from current models.
+docker compose run --rm --no-deps --entrypoint python web manage.py shell -c '
+from uuid import uuid4
+from django.conf import settings
+from django.db import connections
+from django.core.management import call_command
+db = connections["default"].settings_dict
+test_name = "test_darma174_" + uuid4().hex[:16]
+assert test_name != db["NAME"] and len(settings.DATABASES) == 1
+db["TEST"]["NAME"] = test_name
+db["TEST"]["MIGRATE"] = False
+settings.DATABASES["default"]["TEST"].update(db["TEST"])
+print("ISOLATED_TEST_DATABASE", test_name)
+call_command("test", "core.test_digikala_tariff_v174", interactive=False, verbosity=2)
+'
 docker compose up -d --no-deps web
 healthy=0
 for n in {1..30}; do
