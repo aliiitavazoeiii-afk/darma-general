@@ -95,6 +95,31 @@ def _inventory_unit_cost(
     return int((cost_map or {}).get((color.id, size.id), 0) or 0)
 
 
+def _darma_display_rows(rows):
+    """Filter only rendered rows, after all quantities and values are counted."""
+    solids = ("مشکی", "سفید", "سرمهای", "صورتی", "کرم", "قرمز", "طوسی")
+    hidden = {"راهراهسرمهای", "سرمهایراهراه", "کبریتیمشکی", "مشکیکبریتی", "پلنگی"}
+    visible = []
+    for row in rows:
+        key = norm(row["color"].name).replace("-", "").replace("ظوسی", "طوسی")
+        if key in hidden:
+            continue
+        if key in solids:
+            rank = solids.index(key)
+        elif key == "زرد":
+            rank = 100
+        elif "خرسی" in key:
+            rank = 90
+        elif "برعکس" in key:
+            rank = 80
+        elif "راهراه" in key:
+            rank = 70
+        else:
+            rank = 60
+        visible.append((rank, row))
+    return [row for _, row in sorted(visible, key=lambda item: item[0])]
+
+
 @login_required
 def inventory(request):
     brands = list(Brand.objects.filter(active=True, name__in=INVENTORY_BRANDS))
@@ -201,7 +226,7 @@ def inventory(request):
         "brands": brands,
         "brand": brand,
         "sizes": sizes,
-        "rows": rows,
+        "rows": _darma_display_rows(rows) if is_darma else rows,
         "size_summaries": size_summaries,
         "grand_qty": grand_qty,
         "grand_value": grand_value,

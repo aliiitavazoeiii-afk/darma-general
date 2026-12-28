@@ -37,6 +37,23 @@ class DarmaOfficeTests(TestCase):
     def inventory(self, brand=None, **params):
         return self.client.get(reverse("inventory_stock"), {"brand": (brand or self.darma).pk, **params})
 
+    def test_darma_display_order_keeps_hidden_stock_in_every_total(self):
+        names = ["زرد", "برعکس سفید", "خرسی آبی", "راه راه", "طوسی", "راه راه سرمه‌ای",
+                 "کبریتی مشکی", "پلنگی", "راه راه قرمز", "خرسی صورتی", "برعکس مشکی"]
+        for name in names:
+            color = Color.objects.create(name=name)
+            for loc in (self.home, self.office, self.warehouse):
+                StockBalance.objects.create(brand=self.darma, size=self.size, color=color,
+                                            location=loc, qty=1)
+        expected = ["مشکی", "طوسی", "راه راه", "راه راه قرمز", "برعکس سفید",
+                    "برعکس مشکی", "خرسی آبی", "خرسی صورتی", "زرد"]
+        with patch("core.inventory_v20.darma_cost_for", return_value=80000):
+            for loc, qty in (("", 113), ("home", 21), ("office", 31), ("khorshid", 61)):
+                page = self.inventory(location=loc)
+                self.assertEqual([row["color"].name for row in page.context["rows"]], expected)
+                self.assertEqual(page.context["grand_qty"], qty)
+                self.assertEqual(page.context["grand_value"], qty * 80000)
+
     def test_cards_grand_total_and_brand_isolation(self):
         with patch("core.inventory_v20.darma_cost_for", return_value=80000):
             all_stock = self.inventory()
