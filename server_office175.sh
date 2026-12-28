@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd /opt/darma-general
-base=03fdd4e72b1f94db6b1522efc06f3fcdd25d26
+base=03fdd4e72b1f94db6b1522efc06f3fcddcc25d26
 git fetch origin feat/v175-darma-office
 target=$(git rev-parse FETCH_HEAD)
 old=$(git rev-parse HEAD)
