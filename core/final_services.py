@@ -63,11 +63,21 @@ def _transfer_for_need(*, brand, size, color, needed, reference):
     return _stock(brand=brand,size=size,color=color,location=home)
 
 
+def daily_stock_location(line):
+    """New Darma orders use office. Recalculations stay at their recorded source."""
+    if line.product_size.product.brand.name != "دارما":
+        return StockLocation.objects.get(key=StockLocation.HOME)
+    prior = set(line.allocations.values_list("location__key", flat=True))
+    if len(prior) > 1:
+        raise ValueError("فروش چندمحلی نیاز به بررسی دستی دارد.")
+    return StockLocation.objects.get(key=next(iter(prior), StockLocation.OFFICE))
+
+
 @transaction.atomic
 def sync_sale_inventory(line):
     line = SaleLine.objects.select_for_update().select_related("day","product_size__product__brand","product_size__size").get(pk=line.pk)
     product=line.product_size.product; brand=product.brand; size=line.product_size.size
-    home=StockLocation.objects.get(key=StockLocation.HOME); ref=f"sale:{line.id}"
+    location=daily_stock_location(line); ref=f"sale:{line.id}"
     previous_choices={s.source_color_id:(s.resolved,s.target_color_id) for s in line.shortages.all().order_by("id")}
     for alloc in list(line.allocations.select_related("color","location").all()):
         bal=_stock(brand=brand,size=size,color=alloc.color,location=alloc.location); bal.qty += alloc.qty; bal.save(update_fields=["qty"])
@@ -78,31 +88,29 @@ def sync_sale_inventory(line):
     transferred=0; created_shortages=[]
     for comp in effective_sale_compositions(line):
         needed=int(line.quantity)*int(comp.qty)
-        before=_stock(brand=brand,size=size,color=comp.color,location=home).qty
-        source_bal=_transfer_for_need(brand=brand,size=size,color=comp.color,needed=needed,reference=f"{ref}:auto-transfer:{comp.color_id}")
-        transferred += max(0, source_bal.qty-before)
+        source_bal=_stock(brand=brand,size=size,color=comp.color,location=location)
         available=max(0,source_bal.qty)
         if available >= needed:
             source_bal.qty -= needed; source_bal.save(update_fields=["qty"])
-            SaleAllocation.objects.create(sale_line=line,color=comp.color,location=home,qty=needed)
-            _record_stock(movement_type=InventoryMovement.SALE,brand=brand,size=size,color=comp.color,location=home,delta=-needed,reference=ref); continue
+            SaleAllocation.objects.create(sale_line=line,color=comp.color,location=location,qty=needed)
+            _record_stock(movement_type=InventoryMovement.SALE,brand=brand,size=size,color=comp.color,location=location,delta=-needed,reference=ref); continue
         source_take=available; shortage=needed-source_take; choice=previous_choices.get(comp.color_id)
         if source_take:
             source_bal.qty -= source_take; source_bal.save(update_fields=["qty"])
-            SaleAllocation.objects.create(sale_line=line,color=comp.color,location=home,qty=source_take)
-            _record_stock(movement_type=InventoryMovement.SALE,brand=brand,size=size,color=comp.color,location=home,delta=-source_take,reference=ref)
+            SaleAllocation.objects.create(sale_line=line,color=comp.color,location=location,qty=source_take)
+            _record_stock(movement_type=InventoryMovement.SALE,brand=brand,size=size,color=comp.color,location=location,delta=-source_take,reference=ref)
         if choice and choice[0] and choice[1]:
             target=comp.color.__class__.objects.get(pk=choice[1])
-            target_bal=_transfer_for_need(brand=brand,size=size,color=target,needed=shortage,reference=f"{ref}:replacement-transfer:{target.id}")
+            target_bal=_stock(brand=brand,size=size,color=target,location=location)
             target_available=max(0,target_bal.qty); target_bal.qty -= shortage; target_bal.save(update_fields=["qty"])
-            SaleAllocation.objects.create(sale_line=line,color=target,location=home,qty=shortage,is_replacement=True)
-            _record_stock(movement_type=InventoryMovement.SALE,brand=brand,size=size,color=target,location=home,delta=-shortage,reference=f"{ref}:replacement")
+            SaleAllocation.objects.create(sale_line=line,color=target,location=location,qty=shortage,is_replacement=True)
+            _record_stock(movement_type=InventoryMovement.SALE,brand=brand,size=size,color=target,location=location,delta=-shortage,reference=f"{ref}:replacement")
             if target_available < shortage:
                 extra=SaleShortage.objects.create(sale_line=line,source_color=target,qty=shortage-target_available,resolved=False); created_shortages.append(extra)
         else:
             source_bal.qty -= shortage; source_bal.save(update_fields=["qty"])
-            SaleAllocation.objects.create(sale_line=line,color=comp.color,location=home,qty=shortage)
-            _record_stock(movement_type=InventoryMovement.SALE,brand=brand,size=size,color=comp.color,location=home,delta=-shortage,reference=ref)
+            SaleAllocation.objects.create(sale_line=line,color=comp.color,location=location,qty=shortage)
+            _record_stock(movement_type=InventoryMovement.SALE,brand=brand,size=size,color=comp.color,location=location,delta=-shortage,reference=ref)
             resolved_none=bool(choice and choice[0] and not choice[1])
             shortage_obj=SaleShortage.objects.create(sale_line=line,source_color=comp.color,qty=shortage,resolved=resolved_none,target_color=None)
             if not resolved_none: created_shortages.append(shortage_obj)
