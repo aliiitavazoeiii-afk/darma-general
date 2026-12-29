@@ -130,7 +130,10 @@ def swap(line_id, source, target, expected):
             balances[color.pk, location_id] = _stock(
                 brand=brand, size=size, color=color, location=locations[location_id])
     for location_id, qty in amounts.items():
-        if locations[location_id].key != StockLocation.HOME and balances[target, location_id].qty < qty:
+        key = locations[location_id].key
+        daily_source = key == StockLocation.HOME or (
+            key == StockLocation.OFFICE and line.product_size.product.brand.name == "دارما")
+        if not daily_source and balances[target, location_id].qty < qty:
             raise ValueError("موجودی رنگ جدید در محل همین فروش کافی نیست.")
     shortage = 0
     ref = f"sale:{line.pk}:color-swap-v172"
