@@ -234,8 +234,11 @@ def inventory(request):
         "novani_current_cost": novani_current_cost,
         "single_table": bool(brand and brand.name == "Novani"),
         "is_darma": is_darma,
-        "location_cards": [{"key": key, "title": title, "qty": location_totals[key]}
-                           for key, title in locations] if is_darma else [],
+        "location_cards": [
+            {"key": "", "title": "موجودی کل", "qty": sum(location_totals.values())},
+            *({"key": key, "title": title, "qty": location_totals[key]}
+              for key, title in locations),
+        ] if is_darma else [],
         "selected_location": selected_location,
         "selected_location_title": dict(locations).get(selected_location, ""),
     })
