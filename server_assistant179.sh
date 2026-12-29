@@ -6,7 +6,7 @@ branch=$(git branch --show-current)
 new=$(git rev-parse "$1^{commit}")
 echo "CURRENT $old TARGET $new"
 case "$old" in
-  1fe6f859c9f38d866324019f36550184005c0bb1|"$new") ;;
+  1fe6f859c9f38d866324019f36550184005c0bb1|4685d85a83abfb67123ed89e9251c17a6302883f|927c84cc41843ff0f5e1ee776285f870b41aacc6|"$new") ;;
   *) echo 'STOP unexpected revision';exit 1;;
 esac
 git merge-base --is-ancestor "$old" "$new"
@@ -73,4 +73,4 @@ systemctl enable --now darma-forecast179.timer
 systemctl start darma-forecast179.service
 journalctl -u darma-forecast179.service -n 8 --no-pager
 docker compose exec -T web python manage.py assistant_verify179
-echo "V179 WEB OK - PREVIEW ONLY"
+echo "V179.2 WEB OK - PREVIEW ONLY"
