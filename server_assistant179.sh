@@ -34,7 +34,11 @@ if [[ "$old" != "$new" ]];then
     check(){ docker compose run --rm -T --no-deps --entrypoint python web "$@"; }
     check -m unittest core.test_forecast179
     check manage.py check
-    check manage.py assistant_verify179
+    # The temporary container bypasses entrypoint.sh and has its own STATIC_ROOT.
+    docker compose run --rm -T --no-deps --entrypoint sh web -ec '
+        python manage.py collectstatic --noinput --verbosity 0
+        python manage.py assistant_verify179
+    '
     docker compose up -d --no-deps web
     ok=0
     for n in {1..30}; do
