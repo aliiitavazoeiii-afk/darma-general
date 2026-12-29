@@ -17,7 +17,7 @@
 .da179 summary::-webkit-details-marker{display:none}
 .da179 summary:after{content:"＋";color:var(--mut);float:left}
 .da179 details[open]>summary:after{content:"−"}
-.da179 .scan{display:grid;grid-template-columns:1.55fr 1fr 1fr 1.3fr 1.4fr 16px;align-items:center;gap:8px}
+.da179 .scan{display:grid;grid-template-columns:1.55fr 1fr 1fr 1.2fr 1.9fr 16px;align-items:center;gap:8px}
 .da179 .scan:after{float:none}.da179 .titles{padding:13px 18px;color:var(--mut);font-size:.8rem}
 .da179 .item,.da179 .inside{border-top:1px solid var(--line)}
 .da179 .item summary:hover,.da179 details[open]>.scan{background:#729fd50d}
@@ -28,7 +28,7 @@
 .da179 .pill{background:#7198cc21;padding:3px 8px;border-radius:6px;margin-inline-start:6px}
 .da179 .extras{margin:12px 0}.da179 select,.da179 input{width:auto;max-width:100%}
 .da179 .mobile{display:none}.da179 .list{max-height:62vh;overflow:auto}
-@media(max-width:680px){.da179 .titles{display:none}.da179 .scan{grid-template-columns:1fr 1fr 14px;padding:13px;gap:6px}.da179 .scan:after{grid-column:3;grid-row:1}.da179 .qty{display:none}.da179 .mobile{display:inline}.da179 .tabs{gap:6px}.da179 .tabs a{padding:7px;font-size:.81rem}.da179 .line input{max-width:145px}.da179 .inside{padding:12px}.da179 .list{max-height:none}}
+@media(max-width:680px){.da179 .titles{display:none}.da179 .scan{grid-template-columns:1fr 1fr 14px;padding:13px;gap:6px}.da179 .scan:after{grid-column:3;grid-row:1}.da179 .qty{display:none}.da179 .missing .mobile{grid-column:1/-1;grid-row:2}.da179 .missing strong{grid-column:1;grid-row:1}.da179 .missing b{grid-column:2;grid-row:1}.da179 .mobile{display:inline}.da179 .tabs{gap:6px}.da179 .tabs a{padding:7px;font-size:.81rem}.da179 .line input{max-width:145px}.da179 .inside{padding:12px}.da179 .list{max-height:none}}
 </style>
 <div class="da179" dir="rtl">
 <div class="line"><h2 class="page-title">دستیار دارما</h2><span class="mut">{{ today_j }} · برآورد با هر بار باز کردن صفحه تازه می‌شود</span></div>
@@ -44,15 +44,15 @@
 <div class="tabs"><select aria-label="بازه پیش‌بینی" name="days" class="form-select" onchange="this.form.submit()">{% for n in day_options %}<option value="{{ n }}" {% if n == days %}selected{% endif %}>{% if n == 1 %}تا فردا{% elif n == 2 %}تا پس‌فردا{% else %}تا {{ n }} روز دیگر{% endif %}</option>{% endfor %}</select>
 <input name="q" value="{{ search }}" class="form-control" placeholder="رنگ یا سایز" aria-label="رنگ یا سایز"><button class="btn" type="submit">جستجو</button></div></form>
 <div class="card">
-<div class="scan titles"><span>رنگ و سایز</span><span>دفتر</span><span>خورشید</span><span>اتمام احتمالی</span><span>اقدام پیشنهادی</span></div>
+<div class="scan titles"><span>رنگ و سایز</span><span>دفتر</span><span>خورشید</span>{% if view == "urgent" %}<span>خانه</span><span>انتقال به دفتر</span>{% else %}<span>اتمام احتمالی</span><span>اقدام پیشنهادی</span>{% endif %}</div>
 <div class="list">
 {% for r in visible %}
-<details class="item"><summary class="scan">
+<details class="item{% if view == 'urgent' %} missing{% endif %}"><summary class="scan">
 <strong>{{ r.color }} <bdi class="pill">{{ r.size }}</bdi></strong>
 <span class="qty"><bdi>{{ r.office }}</bdi></span><span class="qty"><bdi>{{ r.warehouse }}</bdi></span>
-<span class="{% if r.due == 0 %}hot{% elif r.due <= days %}warn{% else %}mut{% endif %}">{{ r.deadline }}</span>
-<span class="mobile mut">دفتر <bdi>{{ r.office }}</bdi> · انبار <bdi>{{ r.warehouse }}</bdi></span>
-<b class="{% if r.action == 'انتقال' %}mint{% endif %}">{% if r.action == 'انتقال' %}انتقال {{ r.transfer }} عدد{% elif r.action == 'تأمین' %}{{ r.next }} · {{ r.need }} عدد{% else %}{{ r.action }}{% endif %}</b>
+{% if view == "urgent" %}<span class="qty"><bdi>{{ r.home }}</bdi></span>{% else %}<span class="{% if r.due == 0 %}hot{% elif r.due <= days %}warn{% else %}mut{% endif %}">{{ r.deadline }}</span>{% endif %}
+<span class="mobile mut">دفتر <bdi>{{ r.office }}</bdi> · خورشید <bdi>{{ r.warehouse }}</bdi> · خانه <bdi>{{ r.home }}</bdi></span>
+<b class="{% if r.action == 'انتقال' %}mint{% endif %}">{% if r.action == 'انتقال' %}انتقال از {{ r.source }} · {{ r.transfer }} عدد{% elif view == "urgent" %}موجودی ندارد{% elif r.action == 'تأمین' %}{{ r.next }} · {{ r.need }} عدد{% else %}{{ r.action }}{% endif %}</b>
 </summary>
 <div class="inside">
 <div class="line"><span>موجودی مبنا <bdi>{{ r.qty }}</bdi> · خانه <bdi>{{ r.home }}</bdi> · مصرف روزانه {% if r.rate %}حدود {{ r.rate|floatformat:1 }} عدد{% else %}نامشخص{% endif %}</span><small>پایان موجودی دفتر {{ r.office_date }} · پایان موجودی مبنا {{ r.supply_date }}</small></div>
@@ -60,12 +60,12 @@
 {% for label,v in r.rail %}<div class="day"><small>{{ label }}</small><b class="{% if v <= 0 %}hot{% else %}mint{% endif %}"><bdi>{{ v }}</bdi></b></div>{% endfor %}
 </div></div>
 {% if dk.ok %}<div class="mut">تعهد اضافه به تعداد تکی · امروز {{ r.orders.0 }}، فردا {{ r.orders.1 }}، پس‌فردا {{ r.orders.2 }}</div>{% endif %}
-{% if r.transfer %}<div>از خورشید به دفتر <a href="{% url 'inventory_operations' %}">{{ r.transfer }} عدد انتقال بده</a>.</div>{% endif %}
+{% if r.transfer %}<div>از {{ r.source }} به دفتر <a href="{% url 'inventory_operations' %}">{{ r.transfer }} عدد انتقال بده</a>.</div>{% endif %}
 {% if r.risk %}<div>برای مثبت ماندن موجودی تا پایان بازه {{ r.need }} عدد لازم است. <a href="{% url 'material_report' %}">صورت تولید</a> · <a href="{% url 'inventory_materials' %}">مواد اولیه</a></div>
 {% for lot in r.lots %}<div>پارچه {{ lot.code }} · ماندهٔ برش {{ lot.left }} عدد · سایز را از خیاط بپرس.</div>{% endfor %}
 <small>پارچه نزد خیاط {{ r.fabric.tailor|default:0 }}، انبار {{ r.fabric.warehouse|default:0 }} و دپو {{ r.fabric.depot|default:0 }} کیلو</small>{% endif %}
 </div></details>
-{% empty %}<div class="inside">{% if not has_demand %}سابقهٔ کافی برای تخمین مصرف وجود ندارد.{% elif search %}در این دسته موردی پیدا نشد. <a href="?days={{ days }}&amp;view=all">نمایش همه</a>{% else %}در بازهٔ انتخابی موردی برای این دسته پیدا نشد.{% endif %}</div>{% endfor %}
+{% empty %}<div class="inside">{% if view == "urgent" and not search %}در دفتر مورد ناموجودی پیدا نشد.{% elif not has_demand %}سابقهٔ کافی برای تخمین مصرف وجود ندارد.{% elif search %}در این دسته موردی پیدا نشد. <a href="?days={{ days }}&amp;view=all">نمایش همه</a>{% else %}در بازهٔ انتخابی موردی برای این دسته پیدا نشد.{% endif %}</div>{% endfor %}
 </div></div>
 <details class="card extras"><summary>دیجی‌کالا · {% if guard.live and not guard.blocked and dk.ok %}کنترل خودکار محدود{% elif guard.live %}کنترل خودکار متوقف{% else %}فقط پیشنهاد{% endif %} · {{ guard.items|length }} تنوع</summary>
 <div class="inside">
@@ -82,7 +82,7 @@
 <div class="scroll"><table class="table"><thead><tr><th>کد</th><th>پیش‌بینی</th><th>میانگین عادی</th><th>فروش آذر ۱۴۰۵</th></tr></thead>
 <tbody>{% for code,rate,avg,promo in packs %}<tr><td>{{ code }}</td><td>{{ rate|floatformat:1 }}</td><td>{{ avg|floatformat:1 }}</td><td>{{ promo|groupnum }}</td></tr>{% endfor %}</tbody></table></div></details>
 <details class="card extras"><summary>مبنای محاسبه و محدودیت‌ها</summary>
-<div class="inside mut">مبنا دفتر و خورشید است. خانه ذخیره می‌ماند. اولویت، اولین روز اتمام دفتر یا موجودی مبناست. «تأمین» روز اتمام موجودی مبنا را نشان می‌دهد. این زمان تخمینی است. صفر یعنی آخرین عدد مصرف می‌شود و منفی یعنی کسری.
+<div class="inside mut">مبنا دفتر و خورشید است. ناموجودها یعنی موجودی فعلی دفتر صفر یا منفی است. اگر خورشید موجودی نداشته باشد، انتقال از خانه پیشنهاد می‌شود. موجودی خانه در پیش‌بینی لحاظ نشده است. «تأمین» روز اتمام موجودی مبنا را نشان می‌دهد. این زمان تخمینی است. صفر یعنی آخرین عدد مصرف می‌شود و منفی یعنی کسری.
 <br>تا دیروز {{ count }} روز عادی بررسی شد. آذر ۱۴۰۵ جدا شده است. وزن میانگین ۷ و ۲۸ روز بر اساس خطای روزهای قبل تنظیم می‌شود. ۱۰٪ از کل دوره است. روزهای بدون ثبت، صفر حساب شده‌اند. مصرف از رنگ واقعی ثبت‌شده است و ممکن است با رنگ درخواستی تفاوت داشته باشد.
 <br>امروز فقط تعهدات تطبیق‌یافتهٔ اضافه را کم می‌کنیم. برای فردا و پس‌فردا عدد بزرگ‌تر بین تعهد و پیش‌بینی لحاظ می‌شود. روزهای بعد فقط تخمینی‌اند. {% if dk.ok %}برای پرهیز از شمارش دوباره، {{ dk.overlap }} پک امروز با فروش ثبت‌شده بر اساس کد و سایز مشترک در نظر گرفته شد. این تطبیق بر اساس شناسهٔ سفارش نیست. {{ dk.later }} تعهد روزهای بعد تاریخ دقیق ندارند و در پیش‌بینی روزانه لحاظ نشده‌اند.{% endif %}</div></details>
 </div>{% endblock %}
