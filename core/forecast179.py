@@ -65,17 +65,21 @@ def timeline(stock, rates, booked, days, mode):
         desk = project(office,rate,orders,horizon)
         out, empty = depletion(seq),depletion(desk)
         due = min((x for x in (out,empty) if x is not None),default=99)
-        transfer = min(max(warehouse,0), max(0,1-desk[days]))
+        source = 'خورشید' if warehouse>0 else ('خانه' if home>0 else '')
+        transfer = min(warehouse if warehouse>0 else max(home,0), max(0,1-desk[days]))
         risk = out is not None and out<=days
         action = 'تأمین' if risk else 'انتقال'
         if not rate and not sum(orders) and min(office,available)>=0:
             action = 'بدون سابقه'
             risk=False
-            transfer=0
+            if office>0:
+                transfer=0
             due = 99
         elif due>days:
             action = 'کافی'
-        result.append(dict(color=color,size=size,office=office,warehouse=warehouse,home=home,
+        if transfer:
+            action = 'انتقال'
+        result.append(dict(missing=office<=0,source=source,color=color,size=size,office=office,warehouse=warehouse,home=home,
             qty=available,rate=rate,orders=orders,seq=seq[:days+1],due=due,empty=empty,
             out=out,transfer=transfer,action=action,need=max(0,1-seq[days]),
             risk=risk,remaining=seq[days],short=seq[days]<0))
