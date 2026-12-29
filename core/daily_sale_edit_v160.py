@@ -63,7 +63,7 @@ def color_prices(line, metrics=None, allocations=None):
     groups = defaultdict(int)
     names = {}
     for a in allocations:
-        if a.is_replacement or a.location.key != StockLocation.HOME:
+        if a.is_replacement or a.location.key not in (StockLocation.HOME, StockLocation.OFFICE):
             raise ValueError("این فروش رنگی گردش جایگزین یا محل نامعمول دارد؛ تفکیک امن ممکن نیست.")
         groups[a.color_id] += int(a.qty)
         if line.product_size.product.code == "rahrah-01":
@@ -172,8 +172,11 @@ def _targets(line, groups, color_id, old, new, pack_qty):
         previous=sum(int(a.qty) for a in rows)
         if previous%old:
             raise ValueError("ترکیب تاریخی هر پک یکسان نیست؛ برگشت بخشی از آن امن نیست.")
-        if new>old and rows[0].location.key!=StockLocation.HOME:
-            raise ValueError("افزایش فروش دارای گردش قدیمی خارج از خانه مجاز نیست.")
+        if new > old and rows[0].location.key != StockLocation.HOME and not (
+            line.product_size.product.brand.name == "دارما"
+            and rows[0].location.key == StockLocation.OFFICE
+        ):
+            raise ValueError("افزایش فروش دارای گردش قدیمی در این محل مجاز نیست.")
         result[key]=(previous//old)*new
     return result
 
