@@ -134,9 +134,9 @@ def build(today=None, days=3, view="urgent", search=""):
         if r["due"]<=days:
             grouped.setdefault(c,dict(color=c,items=[],left=sum(x["left"] for x in r["lots"])))["items"].append(r)
     risks = list(grouped.values())
-    categories = [("urgent","اولویت‌ها"),("move","انتقال به دفتر"),("make","تأمین"),("all","همه")]
+    categories = [("urgent","ناموجودها"),("move","انتقال به دفتر"),("make","تأمین"),("all","همه")]
     def show(k,r):
-        return {"urgent":r["due"]<=days,"move":r["transfer"]>0 and r["due"]<=days,
+        return {"urgent":r["missing"],"move":r["transfer"]>0,
                 "make":r["risk"] and r["due"]<=days,"all":True}[k]
     if view not in dict(categories):
         view="urgent"
@@ -144,6 +144,8 @@ def build(today=None, days=3, view="urgent", search=""):
         rows=[r for r in rows if (norm(search)==norm(r["size"]) if search.upper() in ("M","L","XL","XXL","3XL","4XL") else norm(search) in norm(r["color"]+" "+r["size"]))]
     tabs = [(k,t,sum(show(k,r) for r in rows)) for k,t in categories]
     visible = [r for r in rows if show(view,r)]
+    if view=="urgent":
+        visible.sort(key=lambda r:(r["office"],not bool(r["source"]),r["due"],r["color"],r["size"]))
     for r in visible:
         r["rail"]=list(zip(days_labels,r["seq"]))
         if r["action"]=="بدون سابقه":
@@ -151,6 +153,7 @@ def build(today=None, days=3, view="urgent", search=""):
         if view=="move":
             r["action"]="انتقال"
         elif view=="make":
+            r["action"]="تأمین"
             r["deadline"]=r["supply_date"]
     if view=="make":
         visible.sort(key=lambda r:r["out"])
