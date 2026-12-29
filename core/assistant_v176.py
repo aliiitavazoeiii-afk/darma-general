@@ -10,7 +10,9 @@ from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from .assistant_plan import rates, shortage_rows, elastic_plan, normal
+from .assistant_plan import elastic_plan, normal
+from .forecast179 import estimate as rates, timeline
+from .assistant_orders179 import inputs
 from .brand_colors import norm, LEGACY_MATERIAL_COLORS
 from .dateutils import format_jalali
 from .material_report_v23 import DARMA_OUTPUT_SIZES, BASE_LABELS, LEGACY_OUTPUT_LABELS
@@ -107,37 +109,72 @@ def number(value):
         return 0
 
 
-def build(today=None):
+def build(today=None, days=3, view="urgent", search=""):
     today = today or datetime.now(TZ).date()
     packs, pieces = sales(today)
     daily, count = rates(pieces, today)
     pack_rates, pack_days = rates(packs, today)
-    stock = {(r["color__name"], r["size__name"]): r["n"] for r in
-             StockBalance.objects.filter(brand__name="دارما").order_by().values(
-                 "color__name", "size__name").annotate(n=Sum("qty"))}
+    cells,booked,dk = inputs(today)
+    mode = "both"
+    rows = timeline(cells,daily,booked,days,mode)
     fabric, lots, rubber, use = materials(today, dict(Color.objects.values_list("pk", "name")))
-    risks = shortage_rows(stock, daily, lots, fabric)
-    for row in risks:
-        if not fabric and not row["left"]:
-            row["action"] = "بررسی موجودی پارچه"
-        for item in row["items"]:
-            item["deadline"] = {0:"کسری فعلی", 1:"فردا", 2:"پس‌فردا"}.get(item["due"], f"تا {item['due']} روز دیگر")
+    days_labels = ["امروز","فردا","پس‌فردا"] + [f"{i} روز دیگر" for i in range(3,8)]
+    def label(n):
+        return days_labels[n] if n is not None else "بیش از ۷ روز"
+    grouped = {}
+    for r in rows:
+        c = r["color"]
+        r.update(deadline=label(r["due"]) if r["due"]!=99 else "—", office_date=label(r["empty"]),
+                 supply_date=label(r["out"]), lots=lots.get(c,[]))
+        raw = fabric.get(c,{})
+        r["fabric"] = raw
+        r["next"] = ("پیگیری خیاط" if r["lots"] else "هماهنگی برش" if raw.get("tailor")
+            else "ارسال پارچه" if raw.get("warehouse") or raw.get("depot")
+            else "بررسی پارچه" if raw.get("check") or not fabric else "بررسی خرید")
+        if r["due"]<=days:
+            grouped.setdefault(c,dict(color=c,items=[],left=sum(x["left"] for x in r["lots"])))["items"].append(r)
+    risks = list(grouped.values())
+    categories = [("urgent","اولویت‌ها"),("move","انتقال به دفتر"),("make","تأمین"),("all","همه")]
+    def show(k,r):
+        return {"urgent":r["due"]<=days,"move":r["transfer"]>0 and r["due"]<=days,
+                "make":r["risk"] and r["due"]<=days,"all":True}[k]
+    if view not in dict(categories):
+        view="urgent"
+    if search:
+        rows=[r for r in rows if (norm(search)==norm(r["size"]) if search.upper() in ("M","L","XL","XXL","3XL","4XL") else norm(search) in norm(r["color"]+" "+r["size"]))]
+    tabs = [(k,t,sum(show(k,r) for r in rows)) for k,t in categories]
+    visible = [r for r in rows if show(view,r)]
+    for r in visible:
+        r["rail"]=list(zip(days_labels,r["seq"]))
+        if r["action"]=="بدون سابقه":
+            r["office_date"]=r["supply_date"]="نامشخص"
+        if view=="move":
+            r["action"]="انتقال"
+        elif view=="make":
+            r["deadline"]=r["supply_date"]
+    if view=="make":
+        visible.sort(key=lambda r:r["out"])
+    from .supply_v81 import read
+    try:
+        guard=read("assistant-guard179.json")
+    except (ValueError,OSError):
+        guard={}
     # A missing production log should not turn into a precise reorder deadline.
     # Batch consumption is intermittent. Use up to 90 ordinary calendar days,
     # including zero-use days, rather than a short sales window.
     use_rates, samples = Counter(), Counter()
-    days = 0
+    usage_days = 0
     day = today - timedelta(days=1)
     first = min(use, default=today)
-    while day >= first and days < 90:
+    while day >= first and usage_days < 90:
         if normal(day):
-            days += 1
+            usage_days += 1
             for key, amount in use.get(day, {}).items():
                 if amount > 0:
                     use_rates[key] += amount
                     samples[key] += 1
         day -= timedelta(days=1)
-    use_rates = {k:v / days for k,v in use_rates.items() if days >= 7}
+    use_rates = {k:v / usage_days for k,v in use_rates.items() if usage_days >= 7}
     lead = max(0, int(os.environ.get("DARMA_ELASTIC_LEAD_DAYS", "7")))
     elastic = elastic_plan(rubber, {k:v for k,v in use_rates.items() if samples[k]>=2}, today, lead)
     for r in elastic:
@@ -148,7 +185,9 @@ def build(today=None):
             (totals if normal(d) else promo).update(data)
     codes = sorted(set(totals) | set(promo), key=lambda k: -pack_rates.get(k, 0))
     pack_rows = [(k, pack_rates.get(k, 0), totals[k] / max(1, pack_days), promo[k]) for k in codes]
-    return dict(today_j=format_jalali(today), risks=risks, count=count, lead=lead,
+    return dict(visible=visible,dk=dk,guard=guard,days=days,day_options=[1,2,3,4,5,6,7],
+        tabs=tabs,view=view,search=search,labels=days_labels[:days+1],mode=mode,
+        today_j=format_jalali(today), risks=risks, count=count, lead=lead,
         elastic=elastic, alerts=[r for r in elastic if r["urgent"]], packs=pack_rows,
         has_demand=bool(daily), has_materials=bool(fabric or rubber),
         missing_elastic=[w for w in ("16","25") if not any(r["width"]==w and r["when"] for r in elastic)])
@@ -158,11 +197,7 @@ def build(today=None):
 @require_GET
 @never_cache
 def assistant(request):
-    data = build()
-    try:
-        stamp = datetime.fromtimestamp(STAMP.stat().st_mtime, TZ)
-        if stamp.date() == datetime.now(TZ).date():
-            data["checked"] = stamp.strftime("%H:%M")
-    except OSError:
-        pass
-    return render(request, "core/assistant_v176.html", data)
+    n=request.GET.get("days","3")
+    days=int(n) if n in list("1234567") else 3
+    data=build(days=days,view=request.GET.get("view","urgent"),search=request.GET.get("q","").strip()[:64])
+    return render(request,"core/assistant_v176.html",data)
