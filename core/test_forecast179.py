@@ -30,3 +30,14 @@ class Forecast(TestCase):
         self.assertFalse(reasons({K:2},idx,'confirmed'))
         self.assertTrue(reasons({K:2},idx,'forecast'))
         self.assertFalse(reasons({K:3},{},'confirmed'))
+
+    def test_office_empty_source_priority(self):
+        for office,warehouse,home,src,qty in [(0,2,15,'خورشید',2),(-1,0,3,'خانه',3),
+                (0,-1,8,'خانه',4),(0,0,0,'',0),(1,0,8,'خانه',3)]:
+            r,=timeline({K:dict(office=office,khorshid=warehouse,home=home)},{K:1},{},3,'both')
+            self.assertEqual((r['missing'],r['source'],r['transfer']),(office<=0,src,qty))
+            self.assertEqual(r['qty'],office+warehouse)
+
+    def test_without_history(self):
+        r,=timeline({K:dict(office=0,home=8)},{},{},4,'both')
+        self.assertEqual((r['missing'],r['source'],r['transfer']),(True,'خانه',1))
