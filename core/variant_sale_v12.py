@@ -155,7 +155,8 @@ def sync_variant_inventory(line, color_quantities):
 
     brand = product.brand
     size = line.product_size.size
-    home = StockLocation.objects.get(key=StockLocation.HOME)
+    from .final_services import daily_stock_location
+    location = daily_stock_location(line)
     ref = f"sale:{line.id}"
 
     # Return the previous allocation first; this makes re-upload idempotent.
@@ -192,22 +193,22 @@ def sync_variant_inventory(line, color_quantities):
         if needed <= 0:
             continue
         color = _color_for_name(color_name)
-        home_row, _ = StockBalance.objects.get_or_create(
-            brand=brand, size=size, color=color, location=home, defaults={"qty": 0}
+        balance, _ = StockBalance.objects.get_or_create(
+            brand=brand, size=size, color=color, location=location, defaults={"qty": 0}
         )
-        home_row = StockBalance.objects.select_for_update().get(pk=home_row.pk)
+        balance = StockBalance.objects.select_for_update().get(pk=balance.pk)
 
-        # V46 business rule: every sale is deducted from HOME only, even below zero.
+        # Debit only the recorded source, even below zero.
         # KHORSHID changes only when the user records an explicit physical transfer.
-        available = max(0, int(home_row.qty or 0))
-        home_row.qty -= needed
-        home_row.save(update_fields=["qty"])
+        available = max(0, int(balance.qty or 0))
+        balance.qty -= needed
+        balance.save(update_fields=["qty"])
         SaleAllocation.objects.create(
-            sale_line=line, color=color, location=home, qty=needed, is_replacement=False
+            sale_line=line, color=color, location=location, qty=needed, is_replacement=False
         )
         InventoryMovement.objects.create(
             movement_type=InventoryMovement.SALE,
-            brand=brand, size=size, color=color, location=home,
+            brand=brand, size=size, color=color, location=location,
             delta=-needed, reference=f"{ref}:variant",
         )
         if available < needed:
